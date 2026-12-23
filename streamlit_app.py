@@ -1,4 +1,4 @@
-# streamlit_app.py — Пульт диспетчера (обновлённая версия)
+# streamlit_app.py — Пульт диспетчера (финальная версия)
 import time
 
 import numpy as np
@@ -8,9 +8,7 @@ from plotly.subplots import make_subplots
 import streamlit as st
 
 
-# ============================================================
-# ЧАСТЬ 1. Логика симуляции
-# ============================================================
+# Логика симуляции
 
 def braking_distance_to_speed(v_cur, v_tgt, a_br):
     if v_cur <= v_tgt:
@@ -219,9 +217,7 @@ def run_group(cfg):
     return all_dfs, df_all
 
 
-# ============================================================
-# ЧАСТЬ 2. Панель Streamlit
-# ============================================================
+# Интерфейс панели диспетчера
 
 st.set_page_config(layout="wide", page_title="Пульт диспетчера")
 
@@ -291,17 +287,15 @@ if df_all.empty:
 
 t_max_global = float(df_all['t_абс_с'].max())
 
-# Плавная интерполяция состояния поезда в момент времени t
+
 def state_at_t_smooth(df_i, t):
     if df_i.empty:
         return None
     ts = df_i['t_абс_с'].to_numpy()
     if t <= ts[0]:
-        row = df_i.iloc[0].copy()
-        return row
+        return df_i.iloc[0].copy()
     if t >= ts[-1]:
-        row = df_i.iloc[-1].copy()
-        return row
+        return df_i.iloc[-1].copy()
     idx = np.searchsorted(ts, t)
     t0, t1 = ts[idx - 1], ts[idx]
     if t1 <= t0:
@@ -319,32 +313,54 @@ def state_at_t_smooth(df_i, t):
             pass
     return row
 
-# ============================================================
-# Верхняя панель воспроизведения
-# ============================================================
+
 st.markdown("## Воспроизведение движения")
 
-c1, c2, c3, c4 = st.columns([1, 1, 2.2, 1.8])
+if 't_cur' not in st.session_state:
+    st.session_state['t_cur'] = 0.0
+
+c1, c2, c3, c4, c5 = st.columns([1, 1.2, 2.2, 1.3, 1.5])
+
 if c1.button("Пауза / Пуск", use_container_width=True):
     st.session_state['playing'] = not st.session_state.get('playing', False)
-speed_factor = c2.selectbox("Скорость воспроизведения", [1, 5, 20, 60, 200], index=2)
-t_cur = c3.slider("Время моделирования (секунд)", 0.0, t_max_global,
-                  st.session_state.get('t_cur', 0.0), 1.0)
-st.session_state['t_cur'] = t_cur
-c4.metric("Текущее время (минут)", f"{t_cur / 60:.1f}")
 
-# ============================================================
-# Схема маршрута — поезда как составы из вагонов
-# ============================================================
+speed_factor = c2.selectbox("Скорость воспроизведения", [1, 5, 20, 60, 200], index=2)
+
+t_slider = c3.slider(
+    "Время моделирования (секунд)",
+    0.0, t_max_global,
+    value=float(st.session_state['t_cur']),
+    step=1.0,
+    key="t_slider_widget"
+)
+
+t_input = c4.number_input(
+    "Ввести время вручную (с)",
+    min_value=0.0,
+    max_value=float(t_max_global),
+    value=float(st.session_state['t_cur']),
+    step=1.0,
+    format="%.1f",
+    key="t_input_widget"
+)
+
+if t_input != st.session_state['t_cur']:
+    st.session_state['t_cur'] = float(t_input)
+    st.session_state['t_slider_widget'] = float(t_input)
+elif t_slider != st.session_state['t_cur']:
+    st.session_state['t_cur'] = float(t_slider)
+    st.session_state['t_input_widget'] = float(t_slider)
+
+t_cur = float(st.session_state['t_cur'])
+c5.metric("Текущее время (минут)", f"{t_cur / 60:.1f}")
+
 st.markdown("## Схема маршрута")
 
-row_height = 1.0
 n_trains = len(all_dfs)
 total_height = max(260, 80 + 55 * n_trains)
 
 fig_track = go.Figure()
 
-# Фон ограничений скорости
 for s1, s2, v in speed_limits_kmh:
     color = 'rgba(255, 80, 80, 0.12)' if v < 80 else 'rgba(100, 160, 255, 0.08)'
     fig_track.add_vrect(x0=s1 / 1000, x1=s2 / 1000,
@@ -353,10 +369,9 @@ for s1, s2, v in speed_limits_kmh:
                         annotation_position="top",
                         annotation_font_size=10, annotation_font_color="#cccccc")
 
-# Отрисовка поездов
 for idx_tr, df_i in enumerate(all_dfs):
     tid = idx_tr + 1
-    y_center = n_trains - tid  # первый поезд — сверху
+    y_center = n_trains - tid
     row = state_at_t_smooth(df_i, t_cur)
     if row is None:
         continue
@@ -368,7 +383,6 @@ for idx_tr, df_i in enumerate(all_dfs):
     color = MODE_COLORS.get(mode, '#888888')
     train_color = TRAIN_COLORS[(tid - 1) % len(TRAIN_COLORS)]
 
-    # Красная зона минимальной дистанции перед хвостом
     if tid > 1:
         fig_track.add_shape(
             type="rect",
@@ -378,14 +392,13 @@ for idx_tr, df_i in enumerate(all_dfs):
             line=dict(width=0)
         )
 
-    # Поезд как состав из нескольких вагонов
     if s_h > s_t:
         n_cars = max(3, min(10, int(round((s_h - s_t) / 0.25))))
         car_len = (s_h - s_t) / n_cars
         for k in range(n_cars):
             x0 = s_t + k * car_len
             x1 = x0 + car_len * 0.88
-            is_loco = (k == n_cars - 1)  # локомотив — первый (головной)
+            is_loco = (k == n_cars - 1)
             fig_track.add_shape(
                 type="rect",
                 x0=x0, x1=x1,
@@ -394,7 +407,6 @@ for idx_tr, df_i in enumerate(all_dfs):
                 line=dict(color='white', width=1),
                 opacity=0.95 if is_loco else 0.75
             )
-        # Стрелка направления
         fig_track.add_annotation(
             x=s_h + 0.25, y=y_center,
             ax=s_h + 0.02, ay=y_center,
@@ -403,7 +415,6 @@ for idx_tr, df_i in enumerate(all_dfs):
             arrowcolor=train_color, arrowwidth=2
         )
 
-    # Подпись поезда сбоку
     fig_track.add_annotation(
         x=-1.2, y=y_center,
         text=f"<b>Поезд №{tid}</b><br>"
@@ -429,12 +440,10 @@ fig_track.update_layout(
     paper_bgcolor='rgba(10,10,15,1)',
     font=dict(color='white')
 )
-fig_track.update_xaxes(range=[-1.5, S_stop / 1000 + 1.0], gridcolor='rgba(255,255,255,0.1)')
+fig_track.update_xaxes(range=[-1.5, S_stop / 1000 + 1.0],
+                       gridcolor='rgba(255,255,255,0.1)')
 st.plotly_chart(fig_track, use_container_width=True)
 
-# ============================================================
-# Графики (с русскими названиями)
-# ============================================================
 st.markdown("## Графики движения (накоплено до текущего времени)")
 df_upto = df_all[df_all['t_абс_с'] <= t_cur]
 
@@ -505,9 +514,6 @@ fig.update_yaxes(title_text="Путь (км)", row=2, col=1, gridcolor='rgba(255
 fig.update_yaxes(title_text="Дистанция (м)", row=2, col=2, gridcolor='rgba(255,255,255,0.1)')
 st.plotly_chart(fig, use_container_width=True)
 
-# ============================================================
-# Панель выбранного поезда
-# ============================================================
 st.markdown("## Показатели выбранного поезда")
 selected = st.selectbox("Выберите поезд", list(range(1, len(all_dfs) + 1)), index=0)
 row = state_at_t_smooth(all_dfs[selected - 1], t_cur)
@@ -525,9 +531,6 @@ if row is not None:
     m8.metric("Ускорение", f"{row['a_м/с²']:.3f} м/с²")
     m9.metric("Позиция головы", f"{row['s_голова_м'] / 1000:.2f} км")
 
-# ============================================================
-# Временная шкала событий
-# ============================================================
 st.markdown("## Временная шкала событий")
 fig_tl = go.Figure()
 for tid, df_i in enumerate(all_dfs, 1):
@@ -559,9 +562,6 @@ fig_tl.update_layout(
 fig_tl.update_xaxes(gridcolor='rgba(255,255,255,0.1)')
 st.plotly_chart(fig_tl, use_container_width=True)
 
-# ============================================================
-# Авто-воспроизведение
-# ============================================================
 if st.session_state.get('playing', False):
     step = 2.0 * speed_factor
     st.session_state['t_cur'] = min(t_cur + step, t_max_global)
