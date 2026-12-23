@@ -277,6 +277,8 @@ if st.session_state.get('cfg_hash') != cfg_hash or 'all_dfs' not in st.session_s
     st.session_state['df_all'] = df_all
     st.session_state['cfg_hash'] = cfg_hash
     st.session_state['t_cur'] = 0.0
+    st.session_state['t_slider_widget'] = 0.0
+    st.session_state['t_input_widget'] = 0.0
 
 all_dfs = st.session_state['all_dfs']
 df_all = st.session_state['df_all']
@@ -318,6 +320,20 @@ st.markdown("## Воспроизведение движения")
 
 if 't_cur' not in st.session_state:
     st.session_state['t_cur'] = 0.0
+if 't_slider_widget' not in st.session_state:
+    st.session_state['t_slider_widget'] = float(st.session_state['t_cur'])
+if 't_input_widget' not in st.session_state:
+    st.session_state['t_input_widget'] = float(st.session_state['t_cur'])
+
+
+def sync_time(source_key):
+    val = float(st.session_state[source_key])
+    st.session_state['t_cur'] = val
+    if source_key == 't_slider_widget':
+        st.session_state['t_input_widget'] = val
+    else:
+        st.session_state['t_slider_widget'] = val
+
 
 c1, c2, c3, c4, c5 = st.columns([1, 1.2, 2.2, 1.3, 1.5])
 
@@ -326,30 +342,25 @@ if c1.button("Пауза / Пуск", use_container_width=True):
 
 speed_factor = c2.selectbox("Скорость воспроизведения", [1, 5, 20, 60, 200], index=2)
 
-t_slider = c3.slider(
+c3.slider(
     "Время моделирования (секунд)",
     0.0, t_max_global,
-    value=float(st.session_state['t_cur']),
     step=1.0,
-    key="t_slider_widget"
+    key="t_slider_widget",
+    on_change=sync_time,
+    args=("t_slider_widget",)
 )
 
-t_input = c4.number_input(
+c4.number_input(
     "Ввести время вручную (с)",
     min_value=0.0,
     max_value=float(t_max_global),
-    value=float(st.session_state['t_cur']),
     step=1.0,
     format="%.1f",
-    key="t_input_widget"
+    key="t_input_widget",
+    on_change=sync_time,
+    args=("t_input_widget",)
 )
-
-if t_input != st.session_state['t_cur']:
-    st.session_state['t_cur'] = float(t_input)
-    st.session_state['t_slider_widget'] = float(t_input)
-elif t_slider != st.session_state['t_cur']:
-    st.session_state['t_cur'] = float(t_slider)
-    st.session_state['t_input_widget'] = float(t_slider)
 
 t_cur = float(st.session_state['t_cur'])
 c5.metric("Текущее время (минут)", f"{t_cur / 60:.1f}")
