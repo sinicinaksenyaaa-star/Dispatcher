@@ -1,4 +1,4 @@
-# streamlit_app.py — панель диспетчера (всё в одном файле)
+# streamlit_app.py — Пульт диспетчера (обновлённая версия)
 import time
 
 import numpy as np
@@ -236,24 +236,24 @@ TRAIN_COLORS = ['#1f77b4', '#ff7f0e', '#2ca02c', '#d62728', '#9467bd',
 
 st.sidebar.header("Параметры сценария")
 
-N_TRAINS = st.sidebar.slider("Поездов в группе", 1, 8, 3)
-HEADWAY_SEC = st.sidebar.number_input("Интервал отправления, с", 60, 3600, 600, 30)
-MIN_DIST_TO_LEAD = st.sidebar.number_input("Мин. дистанция, м", 100, 5000, 800, 50)
-COAST_MIN = st.sidebar.number_input("Мин. выбег, с", 0, 120, 45, 5)
+N_TRAINS = st.sidebar.slider("Количество поездов", 1, 8, 3)
+HEADWAY_SEC = st.sidebar.number_input("Интервал отправления (секунд)", 60, 3600, 600, 30)
+MIN_DIST_TO_LEAD = st.sidebar.number_input("Минимальная дистанция (метров)", 100, 5000, 800, 50)
+COAST_MIN = st.sidebar.number_input("Длительность выбега (секунд)", 0, 120, 45, 5)
 
-with st.sidebar.expander("Дополнительно"):
-    a_acc = st.number_input("Ускорение, м/с²", 0.005, 0.5, 0.03, 0.005, format="%.3f")
-    a_brake = st.number_input("Торможение, м/с²", -0.5, -0.01, -0.1, 0.01, format="%.3f")
-    L_train = st.number_input("Длина поезда, м", 100, 3000, 1000, 50)
-    ds = st.number_input("Шаг по пути, м", 10, 200, 50, 10)
-    safety_margin = st.number_input("Запас к тормозному пути, м", 0, 1000, 100, 10)
-    S_stop = st.number_input("Конец маршрута, м", 1000, 100000, 30000, 500)
+with st.sidebar.expander("Дополнительные параметры"):
+    a_acc = st.number_input("Ускорение (м/с²)", 0.005, 0.5, 0.03, 0.005, format="%.3f")
+    a_brake = st.number_input("Торможение (м/с²)", -0.5, -0.01, -0.1, 0.01, format="%.3f")
+    L_train = st.number_input("Длина поезда (метров)", 100, 3000, 1000, 50)
+    ds = st.number_input("Шаг расчёта по пути (метров)", 10, 200, 50, 10)
+    safety_margin = st.number_input("Запас тормозного пути (метров)", 0, 1000, 100, 10)
+    S_stop = st.number_input("Общая длина маршрута (метров)", 1000, 100000, 30000, 500)
 
-st.sidebar.subheader("Ограничения скорости")
+st.sidebar.subheader("Ограничения скорости по участкам")
 default_limits = pd.DataFrame(
     [(0, 5000, 80), (5000, 8000, 40), (8000, 18000, 80),
      (18000, 22000, 60), (22000, 30000, 80)],
-    columns=["s_начало, м", "s_конец, м", "V_max, км/ч"]
+    columns=["Начало, м", "Конец, м", "Скорость, км/ч"]
 )
 limits_df = st.sidebar.data_editor(
     default_limits, num_rows="dynamic",
@@ -261,7 +261,7 @@ limits_df = st.sidebar.data_editor(
 )
 
 speed_limits_kmh = [
-    (int(r["s_начало, м"]), int(r["s_конец, м"]), float(r["V_max, км/ч"]))
+    (int(r["Начало, м"]), int(r["Конец, м"]), float(r["Скорость, км/ч"]))
     for _, r in limits_df.iterrows()
 ]
 speed_limits_ms = [(s1, s2, v / 3.6) for s1, s2, v in speed_limits_kmh]
@@ -275,7 +275,7 @@ cfg = {
 
 cfg_hash = hash(str(sorted(cfg.items())) + str(speed_limits_kmh))
 if st.session_state.get('cfg_hash') != cfg_hash or 'all_dfs' not in st.session_state:
-    with st.spinner("Считаем прогон..."):
+    with st.spinner("Выполняется расчёт движения поездов..."):
         all_dfs, df_all = run_group(cfg)
     st.session_state['all_dfs'] = all_dfs
     st.session_state['df_all'] = df_all
@@ -286,87 +286,190 @@ all_dfs = st.session_state['all_dfs']
 df_all = st.session_state['df_all']
 
 if df_all.empty:
-    st.warning("Прогон пуст — проверьте параметры.")
+    st.warning("Расчёт пуст — проверьте параметры маршрута и ограничений.")
     st.stop()
 
 t_max_global = float(df_all['t_абс_с'].max())
 
-st.markdown("### Воспроизведение")
-c1, c2, c3, c4 = st.columns([1, 1, 2, 2])
-if c1.button("⏸ / ▶"):
-    st.session_state['playing'] = not st.session_state.get('playing', False)
-speed_factor = c2.selectbox("Скорость", [1, 5, 20, 60, 200], index=2)
-t_cur = c3.slider("Момент времени, с", 0.0, t_max_global,
-                  st.session_state.get('t_cur', 0.0), 10.0)
-st.session_state['t_cur'] = t_cur
-c4.metric("Текущее время, мин", f"{t_cur / 60:.1f}")
-
-st.markdown("### Схема маршрута")
-
-
-def state_at_t(df_i, t):
+# Плавная интерполяция состояния поезда в момент времени t
+def state_at_t_smooth(df_i, t):
     if df_i.empty:
         return None
-    idx = (df_i['t_абс_с'] - t).abs().idxmin()
-    return df_i.loc[idx]
+    ts = df_i['t_абс_с'].to_numpy()
+    if t <= ts[0]:
+        row = df_i.iloc[0].copy()
+        return row
+    if t >= ts[-1]:
+        row = df_i.iloc[-1].copy()
+        return row
+    idx = np.searchsorted(ts, t)
+    t0, t1 = ts[idx - 1], ts[idx]
+    if t1 <= t0:
+        return df_i.iloc[idx]
+    frac = (t - t0) / (t1 - t0)
+    r0 = df_i.iloc[idx - 1]
+    r1 = df_i.iloc[idx]
+    row = r0.copy()
+    for col in ['s_голова_м', 's_хвост_м', 'v_м/с', 'v_км/ч', 'a_м/с²',
+                'расст_до_цели_м', 'тормозной_путь_м', 'v_огр_эфф_км/ч',
+                't_в_нейтрали_с']:
+        try:
+            row[col] = r0[col] + (r1[col] - r0[col]) * frac
+        except Exception:
+            pass
+    return row
 
+# ============================================================
+# Верхняя панель воспроизведения
+# ============================================================
+st.markdown("## Воспроизведение движения")
+
+c1, c2, c3, c4 = st.columns([1, 1, 2.2, 1.8])
+if c1.button("Пауза / Пуск", use_container_width=True):
+    st.session_state['playing'] = not st.session_state.get('playing', False)
+speed_factor = c2.selectbox("Скорость воспроизведения", [1, 5, 20, 60, 200], index=2)
+t_cur = c3.slider("Время моделирования (секунд)", 0.0, t_max_global,
+                  st.session_state.get('t_cur', 0.0), 1.0)
+st.session_state['t_cur'] = t_cur
+c4.metric("Текущее время (минут)", f"{t_cur / 60:.1f}")
+
+# ============================================================
+# Схема маршрута — поезда как составы из вагонов
+# ============================================================
+st.markdown("## Схема маршрута")
+
+row_height = 1.0
+n_trains = len(all_dfs)
+total_height = max(260, 80 + 55 * n_trains)
 
 fig_track = go.Figure()
-for s1, s2, v in speed_limits_kmh:
-    color = 'rgba(255,0,0,0.08)' if v < 80 else 'rgba(0,0,255,0.05)'
-    fig_track.add_vrect(x0=s1 / 1000, x1=s2 / 1000, fillcolor=color, line_width=0,
-                        annotation_text=f"{v:.0f}", annotation_position="top")
 
-for tid, df_i in enumerate(all_dfs, 1):
-    row = state_at_t(df_i, t_cur)
+# Фон ограничений скорости
+for s1, s2, v in speed_limits_kmh:
+    color = 'rgba(255, 80, 80, 0.12)' if v < 80 else 'rgba(100, 160, 255, 0.08)'
+    fig_track.add_vrect(x0=s1 / 1000, x1=s2 / 1000,
+                        fillcolor=color, line_width=0,
+                        annotation_text=f"{v:.0f} км/ч",
+                        annotation_position="top",
+                        annotation_font_size=10, annotation_font_color="#cccccc")
+
+# Отрисовка поездов
+for idx_tr, df_i in enumerate(all_dfs):
+    tid = idx_tr + 1
+    y_center = n_trains - tid  # первый поезд — сверху
+    row = state_at_t_smooth(df_i, t_cur)
     if row is None:
         continue
-    s_h = row['s_голова_м'] / 1000
-    s_t = row['s_хвост_м'] / 1000
-    color = MODE_COLORS.get(row['режим'], 'gray')
-    fig_track.add_shape(type="rect", x0=s_t, x1=s_h, y0=0.4, y1=0.6,
-                        fillcolor=color, line=dict(color='black', width=1))
-    fig_track.add_annotation(x=(s_h + s_t) / 2, y=0.5,
-                             text=f"№{tid} {row['v_км/ч']:.0f}",
-                             showarrow=False, font=dict(color='white', size=11))
-    if tid > 1:
-        fig_track.add_shape(type="rect", x0=s_t - MIN_DIST_TO_LEAD / 1000, x1=s_t,
-                            y0=0.3, y1=0.7, fillcolor='rgba(255,0,0,0.10)',
-                            line=dict(width=0))
 
-fig_track.update_layout(height=220, xaxis_title="Путь, км",
-                        yaxis=dict(visible=False, range=[0, 1]),
-                        showlegend=False, margin=dict(l=10, r=10, t=30, b=40))
+    s_h = float(row['s_голова_м']) / 1000.0
+    s_t = float(row['s_хвост_м']) / 1000.0
+    v_kmh = float(row['v_км/ч'])
+    mode = row['режим']
+    color = MODE_COLORS.get(mode, '#888888')
+    train_color = TRAIN_COLORS[(tid - 1) % len(TRAIN_COLORS)]
+
+    # Красная зона минимальной дистанции перед хвостом
+    if tid > 1:
+        fig_track.add_shape(
+            type="rect",
+            x0=s_t - MIN_DIST_TO_LEAD / 1000.0, x1=s_t,
+            y0=y_center - 0.35, y1=y_center + 0.35,
+            fillcolor='rgba(255, 60, 60, 0.12)',
+            line=dict(width=0)
+        )
+
+    # Поезд как состав из нескольких вагонов
+    if s_h > s_t:
+        n_cars = max(3, min(10, int(round((s_h - s_t) / 0.25))))
+        car_len = (s_h - s_t) / n_cars
+        for k in range(n_cars):
+            x0 = s_t + k * car_len
+            x1 = x0 + car_len * 0.88
+            is_loco = (k == n_cars - 1)  # локомотив — первый (головной)
+            fig_track.add_shape(
+                type="rect",
+                x0=x0, x1=x1,
+                y0=y_center - 0.22, y1=y_center + 0.22,
+                fillcolor=train_color if is_loco else color,
+                line=dict(color='white', width=1),
+                opacity=0.95 if is_loco else 0.75
+            )
+        # Стрелка направления
+        fig_track.add_annotation(
+            x=s_h + 0.25, y=y_center,
+            ax=s_h + 0.02, ay=y_center,
+            xref="x", yref="y", axref="x", ayref="y",
+            showarrow=True, arrowhead=2, arrowsize=1.4,
+            arrowcolor=train_color, arrowwidth=2
+        )
+
+    # Подпись поезда сбоку
+    fig_track.add_annotation(
+        x=-1.2, y=y_center,
+        text=f"<b>Поезд №{tid}</b><br>"
+             f"{v_kmh:.0f} км/ч · {mode}<br>"
+             f"<span style='font-size:10px;color:#aaaaaa'>s = {s_h:.2f} км</span>",
+        showarrow=False,
+        font=dict(color='white', size=12),
+        align='left',
+        xanchor='left',
+        bgcolor='rgba(20,20,30,0.8)',
+        bordercolor=train_color,
+        borderwidth=1,
+        borderpad=4
+    )
+
+fig_track.update_layout(
+    height=total_height,
+    xaxis_title="Пройденный путь (километры)",
+    yaxis=dict(visible=False, range=[-0.8, n_trains - 0.2]),
+    showlegend=False,
+    margin=dict(l=200, r=40, t=40, b=40),
+    plot_bgcolor='rgba(10,10,15,1)',
+    paper_bgcolor='rgba(10,10,15,1)',
+    font=dict(color='white')
+)
+fig_track.update_xaxes(range=[-1.5, S_stop / 1000 + 1.0], gridcolor='rgba(255,255,255,0.1)')
 st.plotly_chart(fig_track, use_container_width=True)
 
-st.markdown("### Графики (накоплено до текущего момента)")
+# ============================================================
+# Графики (с русскими названиями)
+# ============================================================
+st.markdown("## Графики движения (накоплено до текущего времени)")
 df_upto = df_all[df_all['t_абс_с'] <= t_cur]
 
-fig = make_subplots(rows=2, cols=2,
-                    subplot_titles=("V(S) — скорость по пути", "V(t) — скорость по времени",
-                                    "S(t) — путь-время", "Дистанция между поездами"))
+fig = make_subplots(
+    rows=2, cols=2,
+    subplot_titles=(
+        "Скорость поездов в зависимости от пути",
+        "Скорость поездов во времени",
+        "Путь-время (сплошная — голова, пунктир — хвост)",
+        "Дистанция между соседними поездами"
+    )
+)
 
 for tid, df_i in enumerate(all_dfs, 1):
     d = df_upto[df_upto['поезд'] == tid]
     if d.empty:
         continue
+    c = TRAIN_COLORS[(tid - 1) % len(TRAIN_COLORS)]
     fig.add_trace(go.Scatter(x=d['s_голова_м'] / 1000, y=d['v_км/ч'],
-                             mode='lines', name=f"№{tid}",
-                             line=dict(color=TRAIN_COLORS[(tid - 1) % len(TRAIN_COLORS)])),
+                             mode='lines', name=f"Поезд №{tid}",
+                             line=dict(color=c, width=2)),
                   row=1, col=1)
     fig.add_trace(go.Scatter(x=d['t_абс_с'] / 60, y=d['v_км/ч'],
-                             mode='lines', name=f"№{tid}",
-                             line=dict(color=TRAIN_COLORS[(tid - 1) % len(TRAIN_COLORS)]),
+                             mode='lines', name=f"Поезд №{tid}",
+                             line=dict(color=c, width=2),
                              showlegend=False),
                   row=1, col=2)
     fig.add_trace(go.Scatter(x=d['t_абс_с'] / 60, y=d['s_голова_м'] / 1000,
-                             mode='lines', name=f"№{tid} голова",
-                             line=dict(color=TRAIN_COLORS[(tid - 1) % len(TRAIN_COLORS)]),
+                             mode='lines', name=f"Поезд №{tid} — голова",
+                             line=dict(color=c, width=2),
                              showlegend=False),
                   row=2, col=1)
     fig.add_trace(go.Scatter(x=d['t_абс_с'] / 60, y=d['s_хвост_м'] / 1000,
-                             mode='lines', name=f"№{tid} хвост",
-                             line=dict(color=TRAIN_COLORS[(tid - 1) % len(TRAIN_COLORS)], dash='dot'),
+                             mode='lines', name=f"Поезд №{tid} — хвост",
+                             line=dict(color=c, width=1.5, dash='dot'),
                              showlegend=False),
                   row=2, col=1)
 
@@ -381,40 +484,51 @@ for i in range(1, len(all_dfs)):
         continue
     dist = [lt.at(t)[1] - s for t, s in zip(d_f['t_абс_с'], d_f['s_голова_м'])]
     fig.add_trace(go.Scatter(x=d_f['t_абс_с'] / 60, y=dist,
-                             mode='lines', name=f"{i + 1}←{i}",
-                             line=dict(color=TRAIN_COLORS[i % len(TRAIN_COLORS)]),
+                             mode='lines', name=f"Поезд {i + 1} → {i}",
+                             line=dict(color=TRAIN_COLORS[i % len(TRAIN_COLORS)], width=1.5),
                              showlegend=False),
                   row=2, col=2)
 
 fig.add_hline(y=MIN_DIST_TO_LEAD, line_dash="dash", line_color="red",
-              row=2, col=2, annotation_text=f"MIN {MIN_DIST_TO_LEAD} м")
+              row=2, col=2, annotation_text=f"Минимум {MIN_DIST_TO_LEAD} м")
 
-fig.update_layout(height=700, margin=dict(l=10, r=10, t=40, b=20))
-fig.update_xaxes(title_text="Путь, км", row=1, col=1)
-fig.update_xaxes(title_text="Время, мин", row=1, col=2)
-fig.update_xaxes(title_text="Время, мин", row=2, col=1)
-fig.update_xaxes(title_text="Время, мин", row=2, col=2)
-fig.update_yaxes(title_text="v, км/ч", row=1, col=1)
-fig.update_yaxes(title_text="v, км/ч", row=1, col=2)
-fig.update_yaxes(title_text="Путь, км", row=2, col=1)
-fig.update_yaxes(title_text="Дистанция, м", row=2, col=2)
+fig.update_layout(height=750, margin=dict(l=20, r=20, t=60, b=30),
+                  plot_bgcolor='rgba(10,10,15,1)', paper_bgcolor='rgba(10,10,15,1)',
+                  font=dict(color='white'))
+fig.update_xaxes(title_text="Путь (км)", row=1, col=1, gridcolor='rgba(255,255,255,0.1)')
+fig.update_xaxes(title_text="Время (мин)", row=1, col=2, gridcolor='rgba(255,255,255,0.1)')
+fig.update_xaxes(title_text="Время (мин)", row=2, col=1, gridcolor='rgba(255,255,255,0.1)')
+fig.update_xaxes(title_text="Время (мин)", row=2, col=2, gridcolor='rgba(255,255,255,0.1)')
+fig.update_yaxes(title_text="Скорость (км/ч)", row=1, col=1, gridcolor='rgba(255,255,255,0.1)')
+fig.update_yaxes(title_text="Скорость (км/ч)", row=1, col=2, gridcolor='rgba(255,255,255,0.1)')
+fig.update_yaxes(title_text="Путь (км)", row=2, col=1, gridcolor='rgba(255,255,255,0.1)')
+fig.update_yaxes(title_text="Дистанция (м)", row=2, col=2, gridcolor='rgba(255,255,255,0.1)')
 st.plotly_chart(fig, use_container_width=True)
 
-st.markdown("### Состояние выбранного поезда")
-selected = st.selectbox("Поезд", list(range(1, len(all_dfs) + 1)), index=0)
-row = state_at_t(all_dfs[selected - 1], t_cur)
+# ============================================================
+# Панель выбранного поезда
+# ============================================================
+st.markdown("## Показатели выбранного поезда")
+selected = st.selectbox("Выберите поезд", list(range(1, len(all_dfs) + 1)), index=0)
+row = state_at_t_smooth(all_dfs[selected - 1], t_cur)
 if row is not None:
-    m1, m2, m3, m4 = st.columns(4)
-    m1.metric("Скорость, км/ч", f"{row['v_км/ч']:.1f}")
-    m2.metric("Режим", row['режим'])
-    m3.metric("До цели, м", f"{row['расст_до_цели_м']:.0f}")
-    m4.metric("Тормозной путь, м", f"{row['тормозной_путь_м']:.0f}")
-    m5, m6, m7 = st.columns(3)
-    m5.metric("Активное ограничение", row['активное_огр'])
-    m6.metric("v огр эфф, км/ч", f"{row['v_огр_эфф_км/ч']:.1f}")
-    m7.metric("t в нейтрали, с", f"{row['t_в_нейтрали_с']:.1f}")
+    m1, m2, m3, m4, m5 = st.columns(5)
+    m1.metric("Скорость", f"{row['v_км/ч']:.1f} км/ч")
+    m2.metric("Режим движения", row['режим'])
+    m3.metric("Расстояние до цели", f"{row['расст_до_цели_м']:.0f} м")
+    m4.metric("Тормозной путь", f"{row['тормозной_путь_м']:.0f} м")
+    m5.metric("Время в нейтрали", f"{row['t_в_нейтрали_с']:.1f} с")
 
-st.markdown("### Временная шкала событий")
+    m6, m7, m8, m9 = st.columns(4)
+    m6.metric("Активное ограничение", row['активное_огр'])
+    m7.metric("Эффективное ограничение", f"{row['v_огр_эфф_км/ч']:.1f} км/ч")
+    m8.metric("Ускорение", f"{row['a_м/с²']:.3f} м/с²")
+    m9.metric("Позиция головы", f"{row['s_голова_м'] / 1000:.2f} км")
+
+# ============================================================
+# Временная шкала событий
+# ============================================================
+st.markdown("## Временная шкала событий")
 fig_tl = go.Figure()
 for tid, df_i in enumerate(all_dfs, 1):
     if df_i.empty:
@@ -422,10 +536,10 @@ for tid, df_i in enumerate(all_dfs, 1):
     c = TRAIN_COLORS[(tid - 1) % len(TRAIN_COLORS)]
     fig_tl.add_vline(x=df_i['t_абс_с'].iloc[0] / 60, line_color=c,
                      line_dash="dot", annotation_text=f"Старт №{tid}",
-                     annotation_position="top", opacity=0.6)
+                     annotation_position="top", opacity=0.7)
     fig_tl.add_vline(x=df_i['t_абс_с'].iloc[-1] / 60, line_color=c,
-                     line_dash="dot", annotation_text=f"Финиш №{tid}",
-                     annotation_position="top", opacity=0.6)
+                     line_dash="dash", annotation_text=f"Финиш №{tid}",
+                     annotation_position="top", opacity=0.7)
     blocks = (df_i['режим'] != df_i['режим'].shift(1)).cumsum()
     for _, g in df_i.groupby(blocks):
         if g['режим'].iloc[0] == 'выбег':
@@ -433,14 +547,23 @@ for tid, df_i in enumerate(all_dfs, 1):
                              line_dash="dot", annotation_text=f"Выбег №{tid}",
                              annotation_position="bottom", opacity=0.5)
 
-fig_tl.add_vline(x=t_cur / 60, line_color="black", line_width=2)
-fig_tl.update_layout(height=180, xaxis_title="Время, мин",
-                     yaxis=dict(visible=False),
-                     margin=dict(l=10, r=10, t=30, b=40))
+fig_tl.add_vline(x=t_cur / 60, line_color="yellow", line_width=2)
+fig_tl.update_layout(
+    height=200,
+    xaxis_title="Время (минуты)",
+    yaxis=dict(visible=False),
+    margin=dict(l=20, r=20, t=40, b=40),
+    plot_bgcolor='rgba(10,10,15,1)', paper_bgcolor='rgba(10,10,15,1)',
+    font=dict(color='white')
+)
+fig_tl.update_xaxes(gridcolor='rgba(255,255,255,0.1)')
 st.plotly_chart(fig_tl, use_container_width=True)
 
+# ============================================================
+# Авто-воспроизведение
+# ============================================================
 if st.session_state.get('playing', False):
-    step = 10.0 * speed_factor
+    step = 2.0 * speed_factor
     st.session_state['t_cur'] = min(t_cur + step, t_max_global)
     time.sleep(0.05)
     st.rerun()
