@@ -1,4 +1,4 @@
-# streamlit_app.py — Пульт диспетчера (финальная версия)
+# streamlit_app.py — Пульт диспетчера (встречное движение и разъезды)
 import time
 
 import numpy as np
@@ -8,7 +8,7 @@ from plotly.subplots import make_subplots
 import streamlit as st
 
 
-# Логика симуляции
+# Базовые функции симуляции
 
 def braking_distance_to_speed(v_cur, v_tgt, a_br):
     if v_cur <= v_tgt:
@@ -71,7 +71,7 @@ class LeadingTrajectory:
         return sh, st, v
 
 
-def simulate_train(train_id, t_start, cfg, leading=None, max_steps=100000):
+def simulate_train(train_id, t_start, cfg, direction=1, stations=None, leading=None, max_steps=100000):
     a_acc = cfg['a_acc']
     a_brake = cfg['a_brake']
     L_train = cfg['L_train']
@@ -82,8 +82,14 @@ def simulate_train(train_id, t_start, cfg, leading=None, max_steps=100000):
     speed_limits_ms = cfg['speed_limits_ms']
     MIN_DIST_TO_LEAD = cfg['MIN_DIST_TO_LEAD']
 
-    s_head = 0.0
-    s_tail = -L_train
+    if direction == 1:
+        s_head = 0.0
+        s_target = S_stop
+    else:
+        s_head = S_stop
+        s_target = 0.0
+
+    s_tail = s_head - direction * L_train
     v = 0.0
     t_abs = float(t_start)
     last_powered = None
@@ -92,33 +98,53 @@ def simulate_train(train_id, t_start, cfg, leading=None, max_steps=100000):
     step = 0
 
     while step < max_steps:
-        if leading is not None and t_abs >= leading.t_max:
-            s_stop_eff = min(S_stop, leading.s_t_final - MIN_DIST_TO_LEAD)
-        else:
-            s_stop_eff = S_stop
-
-        if s_head >= s_stop_eff:
+        dist_to_end = abs(s_target - s_head)
+        if dist_to_end < 1e-3:
             break
 
         v_lim_head = get_speed_limit(s_head, speed_limits_ms)
-        v_lim_tail = get_speed_limit_for_tail(max(s_tail, 0), speed_limits_ms)
+        v_lim_tail = get_speed_limit_for_tail(
+            s_tail if direction == 1 else s_head, speed_limits_ms
+        )
         v_limit_eff = min(v_lim_head, v_lim_tail)
 
-        dist_static, v_tgt_static = find_next_static_restriction(
-            s_head, v, speed_limits_ms, s_stop_eff
-        )
+        # Статическое ограничение впереди
+        if direction == 1:
+            dist_static, v_tgt_static = find_next_static_restriction(
+                s_head, v, speed_limits_ms, s_target
+            )
+        else:
+            # Для обратного движения ищем ограничение позади (ближайшее меньшее s)
+            best_dist = dist_to_end
+            best_v = 0.0
+            for s1, s2, v_lim in speed_limits_ms:
+                if s2 < s_head and v_lim < v:
+                    d = s_head - s2
+                    if d < best_dist:
+                        best_dist = d
+                        best_v = v_lim
+            dist_static, v_tgt_static = best_dist, best_v
 
+        # Встречное/попутное ограничение от других поездов (передаётся через leading)
         dyn_active = False
         active_restriction = 'статическое'
         if leading is not None:
-            s_h_lead, s_t_lead, v_lead = leading.at(t_abs)
-            D = s_t_lead - s_head
-            if D > 0 and v > v_lead:
-                dist_dyn = max(D - MIN_DIST_TO_LEAD, 0.0)
-                v_tgt_dyn = v_lead
-                dyn_active = True
+            sh_l, st_l, v_l = leading.at(t_abs)
+            # Для встречного движения: если головы сближаются — тормозим до 0
+            if direction == -1:
+                D = s_head - st_l
+                if D > 0 and v > v_l:
+                    dist_dyn = max(D - MIN_DIST_TO_LEAD, 0.0)
+                    v_tgt_dyn = 0.0
+                    dyn_active = True
+            else:
+                D = st_l - s_head
+                if D > 0 and v > v_l:
+                    dist_dyn = max(D - MIN_DIST_TO_LEAD, 0.0)
+                    v_tgt_dyn = v_l
+                    dyn_active = True
             if D > 0 and D < 3 * MIN_DIST_TO_LEAD:
-                v_limit_eff = min(v_limit_eff, v_lead)
+                v_limit_eff = min(v_limit_eff, v_l)
 
         s_brake_static = braking_distance_to_speed(v, v_tgt_static, a_brake)
         if dyn_active:
@@ -127,7 +153,7 @@ def simulate_train(train_id, t_start, cfg, leading=None, max_steps=100000):
             slack_dyn = dist_dyn - s_brake_dyn
             if slack_dyn < slack_static:
                 dist_to_target, v_target, s_brake_needed = dist_dyn, v_tgt_dyn, s_brake_dyn
-                active_restriction = f'поезд №{train_id - 1}'
+                active_restriction = 'другой поезд'
             else:
                 dist_to_target, v_target, s_brake_needed = dist_static, v_tgt_static, s_brake_static
         else:
@@ -178,6 +204,7 @@ def simulate_train(train_id, t_start, cfg, leading=None, max_steps=100000):
 
         results.append({
             'поезд': train_id,
+            'направление': direction,
             'шаг': step,
             't_абс_с': t_abs,
             't_от_старта_с': t_abs - t_start,
@@ -197,27 +224,32 @@ def simulate_train(train_id, t_start, cfg, leading=None, max_steps=100000):
         })
 
         t_abs += dt_step
-        s_head += ds
-        s_tail = s_head - L_train
+        s_head += direction * ds
+        s_tail = s_head - direction * L_train
         v = v_new
         step += 1
 
     return pd.DataFrame(results)
 
 
-def run_group(cfg):
+def run_group(cfg, directions, stations):
     all_dfs = []
-    leading_traj = None
     for train_id in range(1, cfg['N_TRAINS'] + 1):
         t_start = (train_id - 1) * cfg['HEADWAY_SEC']
-        df_i = simulate_train(train_id, t_start, cfg, leading=leading_traj)
+        dirn = directions[train_id - 1]
+        # Передаём ближайший встречный/попутный поезд для ограничения
+        leading_traj = None
+        if all_dfs:
+            # Для простоты берём предыдущий поезд как ограничитель
+            leading_traj = LeadingTrajectory(all_dfs[-1])
+        df_i = simulate_train(train_id, t_start, cfg, direction=dirn,
+                              stations=stations, leading=leading_traj)
         all_dfs.append(df_i)
-        leading_traj = LeadingTrajectory(df_i)
     df_all = pd.concat(all_dfs, ignore_index=True) if all_dfs else pd.DataFrame()
     return all_dfs, df_all
 
 
-# Интерфейс панели диспетчера
+# Интерфейс
 
 st.set_page_config(layout="wide", page_title="Пульт диспетчера")
 
@@ -232,7 +264,7 @@ TRAIN_COLORS = ['#1f77b4', '#ff7f0e', '#2ca02c', '#d62728', '#9467bd',
 
 st.sidebar.header("Параметры сценария")
 
-N_TRAINS = st.sidebar.slider("Количество поездов", 1, 8, 3)
+N_TRAINS = st.sidebar.slider("Количество поездов", 1, 8, 4)
 HEADWAY_SEC = st.sidebar.number_input("Интервал отправления (секунд)", 60, 3600, 600, 30)
 MIN_DIST_TO_LEAD = st.sidebar.number_input("Минимальная дистанция (метров)", 100, 5000, 800, 50)
 COAST_MIN = st.sidebar.number_input("Длительность выбега (секунд)", 0, 120, 45, 5)
@@ -244,6 +276,30 @@ with st.sidebar.expander("Дополнительные параметры"):
     ds = st.number_input("Шаг расчёта по пути (метров)", 10, 200, 50, 10)
     safety_margin = st.number_input("Запас тормозного пути (метров)", 0, 1000, 100, 10)
     S_stop = st.number_input("Общая длина маршрута (метров)", 1000, 100000, 30000, 500)
+
+# Направления поездов и станции
+st.sidebar.subheader("Направления движения")
+directions = []
+for i in range(1, N_TRAINS + 1):
+    dir_label = st.sidebar.selectbox(
+        f"Поезд №{i}",
+        options=[1, -1],
+        format_func=lambda x: "Вперёд (0 → S)" if x == 1 else "Назад (S → 0)",
+        key=f"dir_{i}"
+    )
+    directions.append(dir_label)
+
+st.sidebar.subheader("Станции (разъездные пункты)")
+default_stations = pd.DataFrame(
+    [(5000, "Станция А"), (12000, "Станция Б"), (22000, "Станция В")],
+    columns=["Координата, м", "Название"]
+)
+stations_df = st.sidebar.data_editor(
+    default_stations, num_rows="dynamic",
+    key="stations_editor", use_container_width=True
+)
+stations = [(int(r["Координата, м"]), str(r["Название"]))
+            for _, r in stations_df.iterrows()]
 
 st.sidebar.subheader("Ограничения скорости по участкам")
 default_limits = pd.DataFrame(
@@ -269,10 +325,10 @@ cfg = {
     'N_TRAINS': N_TRAINS, 'HEADWAY_SEC': HEADWAY_SEC,
 }
 
-cfg_hash = hash(str(sorted(cfg.items())) + str(speed_limits_kmh))
+cfg_hash = hash(str(sorted(cfg.items())) + str(speed_limits_kmh) + str(directions) + str(stations))
 if st.session_state.get('cfg_hash') != cfg_hash or 'all_dfs' not in st.session_state:
     with st.spinner("Выполняется расчёт движения поездов..."):
-        all_dfs, df_all = run_group(cfg)
+        all_dfs, df_all = run_group(cfg, directions, stations)
     st.session_state['all_dfs'] = all_dfs
     st.session_state['df_all'] = df_all
     st.session_state['cfg_hash'] = cfg_hash
@@ -365,13 +421,14 @@ c4.number_input(
 t_cur = float(st.session_state['t_cur'])
 c5.metric("Текущее время (минут)", f"{t_cur / 60:.1f}")
 
-st.markdown("## Схема маршрута")
+st.markdown("## Схема маршрута (двухпутная с разъездами)")
 
 n_trains = len(all_dfs)
-total_height = max(260, 80 + 55 * n_trains)
+total_height = max(280, 80 + 60 * n_trains)
 
 fig_track = go.Figure()
 
+# Фон ограничений скорости
 for s1, s2, v in speed_limits_kmh:
     color = 'rgba(255, 80, 80, 0.12)' if v < 80 else 'rgba(100, 160, 255, 0.08)'
     fig_track.add_vrect(x0=s1 / 1000, x1=s2 / 1000,
@@ -380,9 +437,19 @@ for s1, s2, v in speed_limits_kmh:
                         annotation_position="top",
                         annotation_font_size=10, annotation_font_color="#cccccc")
 
+# Станции (вертикальные линии)
+for s_st, name in stations:
+    fig_track.add_vline(x=s_st / 1000, line_color='#888888', line_dash='dash',
+                        opacity=0.5)
+    fig_track.add_annotation(x=s_st / 1000, y=n_trains + 0.4,
+                             text=name, showarrow=False,
+                             font=dict(color='#cccccc', size=10))
+
+# Два пути: верхний для направления "вперёд", нижний для "назад"
 for idx_tr, df_i in enumerate(all_dfs):
     tid = idx_tr + 1
-    y_center = n_trains - tid
+    # Каждый поезд на своей дорожке, но со сдвигом по вертикали
+    y_center = n_trains - tid * 0.6
     row = state_at_t_smooth(df_i, t_cur)
     if row is None:
         continue
@@ -391,67 +458,67 @@ for idx_tr, df_i in enumerate(all_dfs):
     s_t = float(row['s_хвост_м']) / 1000.0
     v_kmh = float(row['v_км/ч'])
     mode = row['режим']
+    dirn = int(row['направление'])
     color = MODE_COLORS.get(mode, '#888888')
     train_color = TRAIN_COLORS[(tid - 1) % len(TRAIN_COLORS)]
 
-    if tid > 1:
-        fig_track.add_shape(
-            type="rect",
-            x0=s_t - MIN_DIST_TO_LEAD / 1000.0, x1=s_t,
-            y0=y_center - 0.35, y1=y_center + 0.35,
-            fillcolor='rgba(255, 60, 60, 0.12)',
-            line=dict(width=0)
-        )
-
-    if s_h > s_t:
-        n_cars = max(3, min(10, int(round((s_h - s_t) / 0.25))))
+    # Поезд
+    if abs(s_h - s_t) > 0.001:
+        n_cars = max(3, min(10, int(round(abs(s_h - s_t) / 0.25))))
         car_len = (s_h - s_t) / n_cars
         for k in range(n_cars):
-            x0 = s_t + k * car_len
+            x0 = s_t + k * car_len if dirn == 1 else s_h + k * car_len
             x1 = x0 + car_len * 0.88
             is_loco = (k == n_cars - 1)
             fig_track.add_shape(
                 type="rect",
-                x0=x0, x1=x1,
-                y0=y_center - 0.22, y1=y_center + 0.22,
+                x0=min(x0, x1), x1=max(x0, x1),
+                y0=y_center - 0.2, y1=y_center + 0.2,
                 fillcolor=train_color if is_loco else color,
                 line=dict(color='white', width=1),
                 opacity=0.95 if is_loco else 0.75
             )
-        fig_track.add_annotation(
-            x=s_h + 0.25, y=y_center,
-            ax=s_h + 0.02, ay=y_center,
-            xref="x", yref="y", axref="x", ayref="y",
-            showarrow=True, arrowhead=2, arrowsize=1.4,
-            arrowcolor=train_color, arrowwidth=2
-        )
+        # Стрелка направления
+        if dirn == 1:
+            fig_track.add_annotation(
+                x=s_h + 0.25, y=y_center,
+                ax=s_h + 0.02, ay=y_center,
+                xref="x", yref="y", axref="x", ayref="y",
+                showarrow=True, arrowhead=2, arrowsize=1.4,
+                arrowcolor=train_color, arrowwidth=2
+            )
+        else:
+            fig_track.add_annotation(
+                x=s_t - 0.25, y=y_center,
+                ax=s_t - 0.02, ay=y_center,
+                xref="x", yref="y", axref="x", ayref="y",
+                showarrow=True, arrowhead=2, arrowsize=1.4,
+                arrowcolor=train_color, arrowwidth=2
+            )
 
+    # Подпись
     fig_track.add_annotation(
-        x=-1.2, y=y_center,
-        text=f"<b>Поезд №{tid}</b><br>"
-             f"{v_kmh:.0f} км/ч · {mode}<br>"
-             f"<span style='font-size:10px;color:#aaaaaa'>s = {s_h:.2f} км</span>",
+        x=-1.0, y=y_center,
+        text=f"<b>№{tid} {'→' if dirn == 1 else '←'}</b><br>"
+             f"{v_kmh:.0f} км/ч · {mode}",
         showarrow=False,
-        font=dict(color='white', size=12),
-        align='left',
-        xanchor='left',
+        font=dict(color='white', size=11),
+        align='left', xanchor='left',
         bgcolor='rgba(20,20,30,0.8)',
-        bordercolor=train_color,
-        borderwidth=1,
-        borderpad=4
+        bordercolor=train_color, borderwidth=1, borderpad=3
     )
 
 fig_track.update_layout(
     height=total_height,
     xaxis_title="Пройденный путь (километры)",
-    yaxis=dict(visible=False, range=[-0.8, n_trains - 0.2]),
+    yaxis=dict(visible=False, range=[-0.5, n_trains + 0.6]),
     showlegend=False,
-    margin=dict(l=200, r=40, t=40, b=40),
+    margin=dict(l=180, r=40, t=40, b=40),
     plot_bgcolor='rgba(10,10,15,1)',
     paper_bgcolor='rgba(10,10,15,1)',
     font=dict(color='white')
 )
-fig_track.update_xaxes(range=[-1.5, S_stop / 1000 + 1.0],
+fig_track.update_xaxes(range=[-1.0, S_stop / 1000 + 1.0],
                        gridcolor='rgba(255,255,255,0.1)')
 st.plotly_chart(fig_track, use_container_width=True)
 
@@ -492,25 +559,6 @@ for tid, df_i in enumerate(all_dfs, 1):
                              line=dict(color=c, width=1.5, dash='dot'),
                              showlegend=False),
                   row=2, col=1)
-
-for i in range(1, len(all_dfs)):
-    df_lead = all_dfs[i - 1]
-    df_foll = all_dfs[i]
-    if df_lead.empty or df_foll.empty:
-        continue
-    lt = LeadingTrajectory(df_lead)
-    d_f = df_foll[df_foll['t_абс_с'] <= t_cur]
-    if d_f.empty:
-        continue
-    dist = [lt.at(t)[1] - s for t, s in zip(d_f['t_абс_с'], d_f['s_голова_м'])]
-    fig.add_trace(go.Scatter(x=d_f['t_абс_с'] / 60, y=dist,
-                             mode='lines', name=f"Поезд {i + 1} → {i}",
-                             line=dict(color=TRAIN_COLORS[i % len(TRAIN_COLORS)], width=1.5),
-                             showlegend=False),
-                  row=2, col=2)
-
-fig.add_hline(y=MIN_DIST_TO_LEAD, line_dash="dash", line_color="red",
-              row=2, col=2, annotation_text=f"Минимум {MIN_DIST_TO_LEAD} м")
 
 fig.update_layout(height=750, margin=dict(l=20, r=20, t=60, b=30),
                   plot_bgcolor='rgba(10,10,15,1)', paper_bgcolor='rgba(10,10,15,1)',
