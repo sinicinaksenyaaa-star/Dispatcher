@@ -3,7 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Интеллектуальный диспетчер — Разъезды без зависаний</title>
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
+<title>Интеллектуальный диспетчер — Разъезды (оптимизировано)</title>
 <style>
   :root {
     --bg: #f1f5f9;
@@ -62,7 +65,6 @@
     color: var(--text);
   }
   .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-
   button {
     padding: 7px 12px;
     border-radius: 6px;
@@ -76,12 +78,7 @@
   button.primary { background: var(--dark); color: #fff; border-color: var(--dark); }
   button.accent { background: #2563eb; color: #fff; border-color: #2563eb; }
   button:hover { opacity: 0.9; }
-
-  .main {
-    flex: 1;
-    padding: 16px 20px;
-    max-width: 1580px;
-  }
+  .main { flex: 1; padding: 16px 20px; max-width: 1580px; }
   .top-bar {
     background: var(--card);
     border: 1px solid var(--border);
@@ -98,7 +95,6 @@
   .top-bar input[type="range"] { flex: 1; min-width: 200px; accent-color: var(--dark); }
   .manual-time { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
   .manual-time input { width: 80px; padding: 5px; border: 1px solid var(--border); border-radius: 6px; }
-
   .card {
     background: var(--card);
     border: 1px solid var(--border);
@@ -117,7 +113,6 @@
     gap: 8px;
   }
   .hint { font-size: 11px; color: var(--muted); font-weight: 400; }
-
   .preset-toolbar {
     display: flex;
     flex-wrap: wrap;
@@ -137,12 +132,7 @@
     font-weight: 600;
     background: #fff;
   }
-  .preset-desc {
-    font-size: 11px;
-    color: var(--muted);
-    margin-left: auto;
-  }
-
+  .preset-desc { font-size: 11px; color: var(--muted); margin-left: auto; }
   .trains-editor {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(265px, 1fr));
@@ -186,27 +176,12 @@
     font-weight: 700;
     padding: 2px 4px;
   }
-  .train-card .grid-3 {
-    display: grid;
-    grid-template-columns: 1fr 1fr 1fr;
-    gap: 5px;
-  }
-  .train-card .grid-2 {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 5px;
-  }
+  .train-card .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 5px; }
+  .train-card .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
   .train-card .field { margin-bottom: 5px; }
   .train-card .field label { font-size: 10px; }
   .train-card .field input, .train-card .field select { padding: 4px 6px; font-size: 11px; }
-
-  #track_canvas {
-    width: 100%;
-    display: block;
-    border-radius: 8px;
-    background: #ffffff;
-  }
-
+  #track_canvas { width: 100%; display: block; border-radius: 8px; background: #ffffff; }
   .train-strip {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
@@ -226,12 +201,7 @@
   .train-pill .name { font-weight: 700; font-size: 12px; }
   .train-pill .state { font-size: 11px; color: var(--muted); }
   .train-pill .speed { font-weight: 700; font-size: 13px; text-align: right; }
-
-  .charts-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 12px;
-  }
+  .charts-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   .chart-card {
     background: var(--card);
     border: 1px solid var(--border);
@@ -240,7 +210,7 @@
   }
   .chart-card h3 { margin: 0 0 6px 0; font-size: 13px; color: #334155; }
   .chart-card canvas { width: 100%; display: block; }
-
+  .ver { position: fixed; right: 8px; bottom: 6px; font-size: 10px; color: #94a3b8; }
   @media (max-width: 980px) {
     .charts-grid { grid-template-columns: 1fr; }
     body { flex-direction: column; }
@@ -372,14 +342,14 @@
     </div>
   </div>
 </div>
+<div class="ver">v5 · optimized</div>
 
 <script>
+'use strict';
 const DT = 0.25;
 const FRAME_STEP_SEC = 1;
 const MAX_SIM_TIME = 7200;
-
 const CHART_COLORS = ['#2563eb', '#d97706', '#059669', '#7c3aed', '#db2777', '#0891b2', '#4b5563', '#ea580c', '#16a34a', '#9333ea'];
-
 const TRAIN_PRESETS = {
   passenger: { label: 'Пассажирский', nameBase: 'Пассажирский', L: 900, vMax: 90, aAcc: 0.05, aBrake: -0.15 },
   freight:   { label: 'Грузовой',     nameBase: 'Грузовой',     L: 1400, vMax: 65, aAcc: 0.02, aBrake: -0.07 },
@@ -387,105 +357,59 @@ const TRAIN_PRESETS = {
   express:   { label: 'Скорый',       nameBase: 'Скорый',       L: 800, vMax: 100, aAcc: 0.06, aBrake: -0.18 },
   shunting:  { label: 'Маневровый',   nameBase: 'Маневровый',   L: 450, vMax: 45, aAcc: 0.03, aBrake: -0.12 }
 };
+const $ = id => document.getElementById(id);
+let appState = { sMax: 30000, minDist: 600, loops: [7500,15000,22500], hLoop: 2200, vSidingKmh: 35, limits: [], trains: [] };
+let SIM = null, tCur = 0, playing = false, lastTick = 0, lastChartDraw = 0, lastDomUpdate = 0;
+let lastShownTime = -1;
+let bgCache = null, bgCacheKey = '';
 
-let appState = {
-  sMax: 30000,
-  minDist: 600,
-  loops: [7500, 15000, 22500],
-  hLoop: 2200,
-  vSidingKmh: 35,
-  limits: [],
-  trains: []
-};
-
-let SIM = null;
-let tCur = 0;
-let playing = false;
-let lastTick = 0;
-
-function makeTrainFromPreset(typeKey, id, existingTrains, forcedDir = 'auto') {
+function makeTrainFromPreset(typeKey, id, existing, forcedDir='auto') {
   const p = TRAIN_PRESETS[typeKey] || TRAIN_PRESETS.passenger;
-  const sameTypeCount = existingTrains.filter(t => t.typeKey === typeKey).length + 1;
-
-  let isForward;
-  if (forcedDir === 'forward') isForward = true;
-  else if (forcedDir === 'backward') isForward = false;
-  else isForward = (existingTrains.length % 2 === 0);
-
+  const cnt = existing.filter(t => t.typeKey === typeKey).length + 1;
+  let isForward = forcedDir === 'forward' ? true : forcedDir === 'backward' ? false : (existing.length % 2 === 0);
   const sFrom = isForward ? 0 : appState.sMax;
   const sTo = isForward ? appState.sMax : 0;
-  const routePreset = isForward ? 'forward' : 'backward';
-  const tStart = existingTrains.length === 0 ? 0 : Math.max(...existingTrains.map(t => t.tStart)) + 90;
-
-  return {
-    id,
-    typeKey,
-    routePreset,
-    name: `${p.nameBase} ${sameTypeCount}`,
-    sFrom,
-    sTo,
-    tStart,
-    L: p.L,
-    aAcc: p.aAcc,
-    aBrake: p.aBrake,
-    vMax: p.vMax
-  };
+  const tStart = existing.length === 0 ? 0 : Math.max(...existing.map(t => t.tStart)) + 90;
+  return { id, typeKey, routePreset: isForward ? 'forward' : 'backward', name: `${p.nameBase} ${cnt}`, sFrom, sTo, tStart, L: p.L, aAcc: p.aAcc, aBrake: p.aBrake, vMax: p.vMax };
 }
-
 function initDefaultTrains() {
   appState.trains = [];
   appState.trains.push(makeTrainFromPreset('passenger', 1, appState.trains, 'forward'));
   appState.trains.push(makeTrainFromPreset('freight', 2, appState.trains, 'backward'));
   appState.trains.push(makeTrainFromPreset('suburban', 3, appState.trains, 'forward'));
 }
-
 function parseLimits(str) {
   const res = [];
   str.split(';').forEach(part => {
     const nums = part.split(',').map(x => parseFloat(x.trim()));
-    if (nums.length === 3 && nums.every(n => !isNaN(n))) {
-      res.push([nums[0], nums[1], nums[2]]);
-    }
+    if (nums.length === 3 && nums.every(n => !isNaN(n))) res.push([nums[0], nums[1], nums[2]]);
   });
-  return res.length ? res.sort((a, b) => a[0] - b[0]) : [[0, appState.sMax, 80]];
+  return res.length ? res.sort((a,b)=>a[0]-b[0]) : [[0, appState.sMax, 80]];
 }
-
 function parseLoops(str) {
   const arr = str.split(',').map(x => parseFloat(x.trim())).filter(n => !isNaN(n) && n > 0);
-  return arr.length ? arr.sort((a, b) => a - b) : [7500, 15000, 22500];
+  return arr.length ? arr.sort((a,b)=>a-b) : [7500,15000,22500];
 }
-
 function readGlobalParams() {
-  appState.sMax = +document.getElementById('g_smax').value || 30000;
-  appState.minDist = +document.getElementById('g_mindist').value || 600;
-  appState.loops = parseLoops(document.getElementById('g_loops').value);
-  appState.hLoop = +document.getElementById('g_hloop').value || 2200;
-  appState.vSidingKmh = +document.getElementById('g_vsiding').value || 35;
-  appState.limits = parseLimits(document.getElementById('g_limits').value);
+  appState.sMax = +$('g_smax').value || 30000;
+  appState.minDist = +$('g_mindist').value || 600;
+  appState.loops = parseLoops($('g_loops').value);
+  appState.hLoop = +$('g_hloop').value || 2200;
+  appState.vSidingKmh = +$('g_vsiding').value || 35;
+  appState.limits = parseLimits($('g_limits').value);
 }
-
 function updatePresetDescription() {
-  const key = document.getElementById('sel_preset_type').value;
-  const p = TRAIN_PRESETS[key];
-  document.getElementById('preset_desc').textContent =
-    `L=${p.L} м · V=${p.vMax} км/ч · a+=${p.aAcc} · a-=${p.aBrake}`;
+  const p = TRAIN_PRESETS[$('sel_preset_type').value];
+  $('preset_desc').textContent = `L=${p.L} м · V=${p.vMax} км/ч · a+=${p.aAcc} · a-=${p.aBrake}`;
 }
-
 function applyRoutePreset(tr) {
-  if (tr.routePreset === 'forward') {
-    tr.sFrom = 0;
-    tr.sTo = appState.sMax;
-  } else if (tr.routePreset === 'backward') {
-    tr.sFrom = appState.sMax;
-    tr.sTo = 0;
-  }
+  if (tr.routePreset === 'forward') { tr.sFrom = 0; tr.sTo = appState.sMax; }
+  else if (tr.routePreset === 'backward') { tr.sFrom = appState.sMax; tr.sTo = 0; }
 }
-
 function renderTrainsEditor() {
-  const cont = document.getElementById('trains_editor');
+  const cont = $('trains_editor');
   cont.innerHTML = '';
-  document.getElementById('lbl_train_count').textContent = `${appState.trains.length} шт.`;
-
+  $('lbl_train_count').textContent = `${appState.trains.length} шт.`;
   appState.trains.forEach((tr, idx) => {
     applyRoutePreset(tr);
     const col = CHART_COLORS[idx % CHART_COLORS.length];
@@ -493,473 +417,219 @@ function renderTrainsEditor() {
     const card = document.createElement('div');
     card.className = 'train-card';
     card.style.setProperty('--train-color', col);
-
     card.innerHTML = `
       <div class="train-card-header">
         <span>№${tr.id}: ${tr.name} <span class="badge-type">${presetLabel}</span></span>
         <button class="btn-del" data-id="${tr.id}">Удалить</button>
       </div>
       <div class="grid-2">
-        <div class="field">
-          <label>Тип</label>
+        <div class="field"><label>Тип</label>
           <select data-id="${tr.id}" data-key="typeKey">
-            ${Object.entries(TRAIN_PRESETS).map(([k, v]) =>
-              `<option value="${k}" ${tr.typeKey === k ? 'selected' : ''}>${v.label}</option>`
-            ).join('')}
+            ${Object.entries(TRAIN_PRESETS).map(([k,v]) => `<option value="${k}" ${tr.typeKey===k?'selected':''}>${v.label}</option>`).join('')}
           </select>
         </div>
-        <div class="field">
-          <label>Название</label>
+        <div class="field"><label>Название</label>
           <input type="text" data-id="${tr.id}" data-key="name" value="${tr.name}">
         </div>
       </div>
-      <div class="field">
-        <label>Маршрут (откуда → куда)</label>
+      <div class="field"><label>Маршрут (откуда → куда)</label>
         <select data-id="${tr.id}" data-key="routePreset">
-          <option value="forward" ${tr.routePreset === 'forward' ? 'selected' : ''}>С начала (0) → На конечную (S)</option>
-          <option value="backward" ${tr.routePreset === 'backward' ? 'selected' : ''}>С конечной (S) → В начало (0)</option>
-          <option value="custom" ${tr.routePreset === 'custom' ? 'selected' : ''}>Вручную (координаты ниже)</option>
+          <option value="forward" ${tr.routePreset==='forward'?'selected':''}>С начала (0) → На конечную (S)</option>
+          <option value="backward" ${tr.routePreset==='backward'?'selected':''}>С конечной (S) → В начало (0)</option>
+          <option value="custom" ${tr.routePreset==='custom'?'selected':''}>Вручную (координаты ниже)</option>
         </select>
       </div>
       <div class="grid-3">
-        <div class="field">
-          <label>Откуда (м)</label>
-          <input type="number" data-id="${tr.id}" data-key="sFrom" value="${tr.sFrom}" step="500">
-        </div>
-        <div class="field">
-          <label>Куда (м)</label>
-          <input type="number" data-id="${tr.id}" data-key="sTo" value="${tr.sTo}" step="500">
-        </div>
-        <div class="field">
-          <label>Старт (с)</label>
-          <input type="number" data-id="${tr.id}" data-key="tStart" value="${tr.tStart}" step="10">
-        </div>
+        <div class="field"><label>Откуда (м)</label><input type="number" data-id="${tr.id}" data-key="sFrom" value="${tr.sFrom}" step="500"></div>
+        <div class="field"><label>Куда (м)</label><input type="number" data-id="${tr.id}" data-key="sTo" value="${tr.sTo}" step="500"></div>
+        <div class="field"><label>Старт (с)</label><input type="number" data-id="${tr.id}" data-key="tStart" value="${tr.tStart}" step="10"></div>
       </div>
       <div class="grid-2">
-        <div class="field">
-          <label>Длина (м)</label>
-          <input type="number" data-id="${tr.id}" data-key="L" value="${tr.L}" step="50" min="100">
-        </div>
-        <div class="field">
-          <label>V макс (км/ч)</label>
-          <input type="number" data-id="${tr.id}" data-key="vMax" value="${tr.vMax}" step="5" min="10">
-        </div>
+        <div class="field"><label>Длина (м)</label><input type="number" data-id="${tr.id}" data-key="L" value="${tr.L}" step="50" min="100"></div>
+        <div class="field"><label>V макс (км/ч)</label><input type="number" data-id="${tr.id}" data-key="vMax" value="${tr.vMax}" step="5" min="10"></div>
       </div>
       <div class="grid-2">
-        <div class="field">
-          <label>Ускорение</label>
-          <input type="number" data-id="${tr.id}" data-key="aAcc" value="${tr.aAcc}" step="0.005" min="0.005">
-        </div>
-        <div class="field">
-          <label>Торможение</label>
-          <input type="number" data-id="${tr.id}" data-key="aBrake" value="${tr.aBrake}" step="0.01" max="-0.01">
-        </div>
-      </div>
-    `;
+        <div class="field"><label>Ускорение</label><input type="number" data-id="${tr.id}" data-key="aAcc" value="${tr.aAcc}" step="0.005" min="0.005"></div>
+        <div class="field"><label>Торможение</label><input type="number" data-id="${tr.id}" data-key="aBrake" value="${tr.aBrake}" step="0.01" max="-0.01"></div>
+      </div>`;
     cont.appendChild(card);
   });
-
-  cont.querySelectorAll('input, select').forEach(el => {
-    el.addEventListener('change', () => {
-      const id = +el.dataset.id;
-      const key = el.dataset.key;
-      const tr = appState.trains.find(t => t.id === id);
-      if (!tr) return;
-
-      if (key === 'typeKey') {
-        tr.typeKey = el.value;
-        const p = TRAIN_PRESETS[tr.typeKey];
-        if (p) {
-          tr.L = p.L;
-          tr.vMax = p.vMax;
-          tr.aAcc = p.aAcc;
-          tr.aBrake = p.aBrake;
-        }
-        renderTrainsEditor();
-      } else if (key === 'routePreset') {
-        tr.routePreset = el.value;
-        applyRoutePreset(tr);
-        renderTrainsEditor();
-      } else if (key === 'sFrom' || key === 'sTo') {
-        tr[key] = parseFloat(el.value);
-        tr.routePreset = 'custom';
-        renderTrainsEditor();
-      } else if (key === 'name') {
-        tr.name = el.value;
-      } else {
-        tr[key] = parseFloat(el.value);
-      }
-      recalculate();
-    });
-  });
-
-  cont.querySelectorAll('.btn-del').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const id = +btn.dataset.id;
+  cont.onchange = (e) => {
+    const el = e.target;
+    const id = +el.dataset.id, key = el.dataset.key;
+    const tr = appState.trains.find(t => t.id === id);
+    if (!tr || !key) return;
+    if (key === 'typeKey') {
+      tr.typeKey = el.value;
+      const p = TRAIN_PRESETS[tr.typeKey];
+      if (p) { tr.L = p.L; tr.vMax = p.vMax; tr.aAcc = p.aAcc; tr.aBrake = p.aBrake; }
+      renderTrainsEditor();
+    } else if (key === 'routePreset') {
+      tr.routePreset = el.value; applyRoutePreset(tr); renderTrainsEditor();
+    } else if (key === 'sFrom' || key === 'sTo') {
+      tr[key] = parseFloat(el.value); tr.routePreset = 'custom'; renderTrainsEditor();
+    } else if (key === 'name') tr.name = el.value;
+    else tr[key] = parseFloat(el.value);
+    scheduleRecalc();
+  };
+  cont.onclick = (e) => {
+    if (e.target.classList.contains('btn-del')) {
+      const id = +e.target.dataset.id;
       if (appState.trains.length <= 1) return;
       appState.trains = appState.trains.filter(t => t.id !== id);
-      renderTrainsEditor();
-      recalculate();
-    });
-  });
+      renderTrainsEditor(); scheduleRecalc();
+    }
+  };
 }
-
-document.getElementById('sel_preset_type').addEventListener('change', updatePresetDescription);
-
-document.getElementById('btn_add_train').addEventListener('click', () => {
-  const typeKey = document.getElementById('sel_preset_type').value;
-  const dirMode = document.getElementById('sel_preset_dir').value;
-  const nextId = appState.trains.reduce((m, t) => Math.max(m, t.id), 0) + 1;
-  appState.trains.push(makeTrainFromPreset(typeKey, nextId, appState.trains, dirMode));
-  renderTrainsEditor();
-  recalculate();
-});
-
-document.getElementById('btn_add_ten').addEventListener('click', () => {
-  readGlobalParams();
-  const keys = ['passenger', 'freight', 'suburban', 'express', 'freight', 'passenger', 'suburban', 'freight', 'express', 'shunting'];
-  appState.trains = [];
-  for (let i = 0; i < 10; i++) {
-    appState.trains.push(makeTrainFromPreset(keys[i % keys.length], i + 1, appState.trains, i % 2 === 0 ? 'forward' : 'backward'));
-  }
-  renderTrainsEditor();
-  recalculate();
-});
+let recalcTimer = null;
+function scheduleRecalc() { clearTimeout(recalcTimer); recalcTimer = setTimeout(recalculate, 150); }
 
 function getLimitAt(s, limits) {
-  for (const [s1, s2, v] of limits) {
-    if (s >= s1 && s < s2) return v / 3.6;
-  }
+  for (const [s1,s2,v] of limits) if (s >= s1 && s < s2) return v / 3.6;
   return 80 / 3.6;
 }
-
 function profile(u, H, R) {
   const au = Math.abs(u);
   if (au >= H) return 0;
   if (au <= H - R) return 1;
-  const t = (H - au) / R;
-  return 0.5 * (1 - Math.cos(Math.PI * t));
+  return 0.5 * (1 - Math.cos(Math.PI * ((H - au) / R)));
 }
 
 function runSimulation() {
   const { sMax, minDist, loops, hLoop, vSidingKmh, limits } = appState;
   const vSiding = vSidingKmh / 3.6;
   const hRamp = Math.min(650, hLoop * 0.30);
-
   const trains = appState.trains.map((t, idx) => {
     applyRoutePreset(t);
     const dir = t.sTo >= t.sFrom ? 1 : -1;
-    return {
-      ...t,
-      dir,
-      s: t.sFrom,
-      v: 0,
-      finished: false,
-      activeLoop: null,
-      activeSide: -dir,
-      stateText: 'Ожидание',
-      chartColor: CHART_COLORS[idx % CHART_COLORS.length]
-    };
+    return { ...t, dir, s: t.sFrom, v: 0, finished: false, activeLoop: null, activeSide: -dir, stateText: 'Ожидание', chartColor: CHART_COLORS[idx % CHART_COLORS.length] };
   });
-
   const maxStart = trains.length ? Math.max(...trains.map(t => t.tStart)) : 0;
   const maxSimTime = Math.min(MAX_SIM_TIME, Math.max(5000, maxStart + 7000));
-
-  const loopStates = loops.map(sc => ({
-    sc,
-    mode: 'free',
-    waiterId: null,
-    waiterDir: 0,
-    waiterParked: false
-  }));
-
+  const loopStates = loops.map(sc => ({ sc, mode: 'free', waiterId: null, waiterDir: 0, waiterParked: false }));
   const frames = [];
-  let t = 0;
-  let stepCount = 0;
-
+  let t = 0, stepCount = 0;
   const capture = () => {
     frames.push(trains.map(tr => ({
-      id: tr.id,
-      name: tr.name,
-      typeKey: tr.typeKey,
-      dir: tr.dir,
-      t: t,
-      s: tr.s,
-      tail: tr.s - tr.dir * tr.L,
-      v: tr.v,
-      vKmh: tr.v * 3.6,
-      finished: tr.finished,
-      started: t >= tr.tStart,
-      stateText: tr.stateText,
-      chartColor: tr.chartColor,
-      activeLoop: tr.activeLoop,
-      activeSide: tr.activeSide
+      id: tr.id, name: tr.name, typeKey: tr.typeKey, dir: tr.dir, t,
+      s: tr.s, tail: tr.s - tr.dir * tr.L, v: tr.v, vKmh: tr.v * 3.6,
+      finished: tr.finished, started: t >= tr.tStart, stateText: tr.stateText,
+      chartColor: tr.chartColor, activeLoop: tr.activeLoop, activeSide: tr.activeSide
     })));
   };
   capture();
-
   while (t <= maxSimTime) {
     let activeCount = 0;
-
-    // 1. Управление разъездами
+    // 1. Состояния разъездов
     for (const ls of loopStates) {
       const sc = ls.sc;
       const waiter = ls.waiterId ? trains.find(x => x.id === ls.waiterId) : null;
-
       if (ls.mode === 'free') {
-        const leftApproaching = trains.filter(tr =>
-          !tr.finished && t >= tr.tStart && tr.dir === 1 &&
-          tr.s > sc - hLoop - 7000 && tr.s < sc + hLoop - 200 &&
-          (tr.s - tr.L) < sc + hLoop
-        ).sort((a, b) => b.s - a.s);
-
-        const rightApproaching = trains.filter(tr =>
-          !tr.finished && t >= tr.tStart && tr.dir === -1 &&
-          tr.s < sc + hLoop + 7000 && tr.s > sc - hLoop + 200 &&
-          (tr.s + tr.L) > sc - hLoop
-        ).sort((a, b) => a.s - b.s);
-
-        if (leftApproaching.length > 0 && rightApproaching.length > 0) {
-          const P = leftApproaching[0];
-          const M = rightApproaching[0];
-
+        const left = trains.filter(tr => !tr.finished && t >= tr.tStart && tr.dir === 1 && tr.s > sc - hLoop - 7000 && tr.s < sc + hLoop - 200 && (tr.s - tr.L) < sc + hLoop).sort((a,b)=>b.s-a.s);
+        const right = trains.filter(tr => !tr.finished && t >= tr.tStart && tr.dir === -1 && tr.s < sc + hLoop + 7000 && tr.s > sc - hLoop + 200 && (tr.s + tr.L) > sc - hLoop).sort((a,b)=>a.s-b.s);
+        if (left.length && right.length) {
+          const P = left[0], M = right[0];
           if (P.s < M.s + 200) {
-            const vP = Math.max(5, P.vMax / 3.6);
-            const vM = Math.max(5, M.vMax / 3.6);
-            const dP = Math.max(0, (sc - hLoop) - P.s);
-            const dM = Math.max(0, M.s - (sc + hLoop));
-
-            const timeIfPWaits = dM / vM + (2 * hLoop + M.L + 400) / vSiding;
-            const timeIfMWaits = dP / vP + (2 * hLoop + P.L + 400) / vSiding;
-
+            const vP = Math.max(5, P.vMax/3.6), vM = Math.max(5, M.vMax/3.6);
+            const dP = Math.max(0, (sc - hLoop) - P.s), dM = Math.max(0, M.s - (sc + hLoop));
+            const tP = dM/vM + (2*hLoop + M.L + 400)/vSiding;
+            const tM = dP/vP + (2*hLoop + P.L + 400)/vSiding;
             let waiter = null;
-            if (timeIfPWaits < timeIfMWaits - 10) waiter = P;
-            else if (timeIfMWaits < timeIfPWaits - 10) waiter = M;
-            else waiter = M; // при равенстве пропускает едущий с конца (dir=-1)
-
-            ls.mode = 'busy';
-            ls.waiterId = waiter.id;
-            ls.waiterDir = waiter.dir;
-            ls.waiterParked = false;
+            if (tP < tM - 10) waiter = P;
+            else if (tM < tP - 10) waiter = M;
+            else waiter = M; // равенство -> с конца
+            ls.mode = 'busy'; ls.waiterId = waiter.id; ls.waiterDir = waiter.dir; ls.waiterParked = false;
           }
         }
       } else if (ls.mode === 'busy') {
-        if (!waiter || waiter.finished) {
-          ls.mode = 'free';
-          ls.waiterId = null;
-          ls.waiterParked = false;
-          continue;
-        }
-
+        if (!waiter || waiter.finished) { ls.mode='free'; ls.waiterId=null; ls.waiterParked=false; continue; }
         const sPark = sc + waiter.dir * waiter.L / 2;
-
-        // Проверяем парковку в центре
         if (Math.abs(waiter.s - sPark) < 80 && Math.abs(waiter.v) < 0.6) {
-          waiter.s = sPark;
-          waiter.v = 0;
-          ls.waiterParked = true;
+          waiter.s = sPark; waiter.v = 0; ls.waiterParked = true;
         }
-
-        // Проверяем, выехал ли waiter полностью из разъезда
-        const waiterCleared = (waiter.dir === 1 && (waiter.s - waiter.L) > sc + hLoop + 100) ||
-                              (waiter.dir === -1 && (waiter.s + waiter.L) < sc - hLoop - 100);
-        if (waiterCleared) {
-          ls.mode = 'free';
-          ls.waiterId = null;
-          ls.waiterParked = false;
-        }
+        const cleared = (waiter.dir === 1 && (waiter.s - waiter.L) > sc + hLoop + 100) ||
+                        (waiter.dir === -1 && (waiter.s + waiter.L) < sc - hLoop - 100);
+        if (cleared) { ls.mode='free'; ls.waiterId=null; ls.waiterParked=false; }
       }
     }
-
-    // 2. Движение поездов
+    // 2. Поезда
     for (const tr of trains) {
       if (tr.finished) continue;
-
-      if (t < tr.tStart) {
-        tr.v = 0;
-        tr.s = tr.sFrom;
-        tr.stateText = 'Ожидает старта';
-        activeCount++;
-        continue;
-      }
-
+      if (t < tr.tStart) { tr.v=0; tr.s=tr.sFrom; tr.stateText='Ожидает старта'; activeCount++; continue; }
       const endReached = tr.dir === 1 ? tr.s >= tr.sTo : tr.s <= tr.sTo;
-      if (endReached) {
-        tr.finished = true;
-        tr.s = tr.sTo;
-        tr.v = 0;
-        tr.activeLoop = null;
-        tr.stateText = 'Прибыл';
-        continue;
-      }
+      if (endReached) { tr.finished=true; tr.s=tr.sTo; tr.v=0; tr.activeLoop=null; tr.stateText='Прибыл'; continue; }
       activeCount++;
-
       const tail = tr.s - tr.dir * tr.L;
-
-      // Активный разъезд для отрисовки (держим ветку, пока хвост не выйдет)
       let activeLoop = null;
       for (const sc of loops) {
-        const headInside = tr.s >= sc - hLoop && tr.s <= sc + hLoop;
-        const tailInside = tail >= sc - hLoop && tail <= sc + hLoop;
-        if (headInside || tailInside) {
-          activeLoop = sc;
-          break;
-        }
+        if ((tr.s >= sc - hLoop && tr.s <= sc + hLoop) || (tail >= sc - hLoop && tail <= sc + hLoop)) { activeLoop = sc; break; }
       }
       if (tr.activeLoop !== null && activeLoop === null) {
         const sc = tr.activeLoop;
-        const fullyExited = (tr.dir === 1 && tail >= sc + hLoop) ||
-                            (tr.dir === -1 && tail <= sc - hLoop);
+        const fullyExited = (tr.dir === 1 && tail >= sc + hLoop) || (tr.dir === -1 && tail <= sc - hLoop);
         if (!fullyExited) activeLoop = sc;
       }
-      if (activeLoop !== null) {
-        tr.activeLoop = activeLoop;
-        tr.activeSide = -tr.dir;
-      } else {
-        tr.activeLoop = null;
-      }
+      if (activeLoop !== null) { tr.activeLoop = activeLoop; tr.activeSide = -tr.dir; } else tr.activeLoop = null;
 
       const vMaxOwn = tr.vMax / 3.6;
       const vLimHead = Math.min(vMaxOwn, getLimitAt(tr.s, limits));
       const tailOnTrack = (tr.dir === 1 && tail >= tr.sFrom) || (tr.dir === -1 && tail <= tr.sFrom);
       const vLimTail = tailOnTrack ? Math.min(vMaxOwn, getLimitAt(tail, limits)) : 999;
       let vLimitEff = Math.min(vLimHead, vLimTail);
-
       let distTarget = tr.dir === 1 ? (tr.sTo - tr.s) : (tr.s - tr.sTo);
-      let vTarget = 0;
-      let stateLabel = 'В пути';
-      let margin = 60;
+      let vTarget = 0, stateLabel = 'В пути', margin = 60;
 
-      // Статические ограничения
-      for (const [s1, s2, vKmh] of limits) {
-        const vLim = Math.min(vMaxOwn, vKmh / 3.6);
+      for (const [s1,s2,vKmh] of limits) {
+        const vLim = Math.min(vMaxOwn, vKmh/3.6);
         if (vLim >= tr.v) continue;
-        if (tr.dir === 1 && s1 > tr.s && s1 < tr.sTo) {
-          const d = s1 - tr.s;
-          if (d < distTarget) { distTarget = d; vTarget = vLim; }
-        } else if (tr.dir === -1 && s2 < tr.s && s2 > tr.sTo) {
-          const d = tr.s - s2;
-          if (d < distTarget) { distTarget = d; vTarget = vLim; }
-        }
+        if (tr.dir === 1 && s1 > tr.s && s1 < tr.sTo) { const d = s1 - tr.s; if (d < distTarget) { distTarget = d; vTarget = vLim; } }
+        else if (tr.dir === -1 && s2 < tr.s && s2 > tr.sTo) { const d = tr.s - s2; if (d < distTarget) { distTarget = d; vTarget = vLim; } }
       }
 
-      // Логика разъездов
       for (const ls of loopStates) {
         const sc = ls.sc;
         const isWaiter = ls.mode === 'busy' && ls.waiterId === tr.id;
         const isPasser = ls.mode === 'busy' && ls.waiterId !== tr.id && tr.dir === -ls.waiterDir;
         const isSameDirBusy = ls.mode === 'busy' && ls.waiterId !== tr.id && tr.dir === ls.waiterDir;
-
         const entryPos = tr.dir === 1 ? (sc - hLoop) : (sc + hLoop);
         const dToEntry = tr.dir === 1 ? (entryPos - tr.s) : (tr.s - entryPos);
-
-        // Ограничение скорости перед разъездом и внутри
-        if (dToEntry > -100 && dToEntry < 4000) {
-          vLimitEff = Math.min(vLimitEff, vSiding);
-        }
-        if (Math.abs(tr.s - sc) < hLoop + 200) {
-          vLimitEff = Math.min(vLimitEff, vSiding);
-        }
+        if (dToEntry > -100 && dToEntry < 4000) vLimitEff = Math.min(vLimitEff, vSiding);
+        if (Math.abs(tr.s - sc) < hLoop + 200) vLimitEff = Math.min(vLimitEff, vSiding);
 
         if (isWaiter) {
           const sPark = sc + tr.dir * tr.L / 2;
           const dPark = tr.dir === 1 ? (sPark - tr.s) : (tr.s - sPark);
-
           if (dPark > 0) {
-            // Едем к точке парковки
-            if (dPark < 150) margin = 0; // убираем тормозной запас у цели
-            if (dPark < distTarget) {
-              distTarget = dPark;
-              vTarget = 0;
+            if (dPark < 150) margin = 0;
+            if (dPark < distTarget) { distTarget = dPark; vTarget = 0; }
+            stateLabel = `Парковка на разъезде №${loops.indexOf(sc)+1}`;
+          } else if (ls.waiterParked) {
+            let blockers = 0;
+            for (const o of trains) {
+              if (o.id === tr.id || o.finished || t < o.tStart || o.dir !== -tr.dir) continue;
+              const oTail = o.s - o.dir * o.L;
+              const inside = (o.s > sc - hLoop - 200 && oTail < sc + hLoop + 200);
+              let approachExit = false;
+              if (tr.dir === 1) { if (o.s > sc + hLoop - 400 && o.s < sc + hLoop + 7000) approachExit = true; }
+              else { if (o.s < sc - hLoop + 400 && o.s > sc - hLoop - 7000) approachExit = true; }
+              if (inside || approachExit) blockers++;
             }
-            stateLabel = `Парковка на разъезде №${loops.indexOf(sc) + 1}`;
-          } else {
-            // Уже впереди точки парковки или на ней
-            if (ls.waiterParked) {
-              // Проверяем, можно ли выезжать: нет ли встречных внутри или подъезжающих к выходной горловине
-              let blockers = 0;
-              for (const o of trains) {
-                if (o.id === tr.id || o.finished || t < o.tStart || o.dir !== -tr.dir) continue;
-
-                const oTail = o.s - o.dir * o.L;
-                const insideLoop = (o.s > sc - hLoop - 200 && oTail < sc + hLoop + 200);
-
-                let approachingExitThroat = false;
-                if (tr.dir === 1) {
-                  // Waiter выезжает вправо (RT). Встречные dir=-1 могут входить справа.
-                  if (o.s > sc + hLoop - 400 && o.s < sc + hLoop + 7000) approachingExitThroat = true;
-                } else {
-                  // Waiter выезжает влево (LT). Встречные dir=+1 могут входить слева.
-                  if (o.s < sc - hLoop + 400 && o.s > sc - hLoop - 7000) approachingExitThroat = true;
-                }
-
-                if (insideLoop || approachingExitThroat) blockers++;
-              }
-
-              if (blockers === 0) {
-                stateLabel = `Выезд с разъезда №${loops.indexOf(sc) + 1}`;
-                // Можно ехать дальше
-              } else {
-                // Ждём в парковке
-                vLimitEff = 0;
-                distTarget = 0;
-                vTarget = 0;
-                stateLabel = `Пропускает встречные (разъезд №${loops.indexOf(sc) + 1})`;
-              }
-            } else {
-              // Ещё не припаркован (стоим на точке)
-              vLimitEff = 0;
-              distTarget = 0;
-              vTarget = 0;
-              stateLabel = `Остановка на разъезде №${loops.indexOf(sc) + 1}`;
-            }
-          }
+            if (blockers === 0) stateLabel = `Выезд с разъезда №${loops.indexOf(sc)+1}`;
+            else { vLimitEff = 0; distTarget = 0; vTarget = 0; stateLabel = `Пропускает встречные (разъезд №${loops.indexOf(sc)+1})`; }
+          } else { vLimitEff = 0; distTarget = 0; vTarget = 0; stateLabel = `Остановка на разъезде №${loops.indexOf(sc)+1}`; }
         } else if (isPasser) {
-          // Проходящий поезд (встречного направления)
           if (!ls.waiterParked) {
-            // Ждём, пока waiter припаркуется, до входа в горловину
-            if (tr.dir === 1) {
-              const waitPos = sc - hLoop - tr.L - 250;
-              const dWait = waitPos - tr.s;
-              if (dWait >= 0) {
-                if (dWait < distTarget) { distTarget = dWait; vTarget = 0; }
-                stateLabel = `Ожидание разъезда №${loops.indexOf(sc) + 1}`;
-              }
-            } else {
-              const waitPos = sc + hLoop + tr.L + 250;
-              const dWait = tr.s - waitPos;
-              if (dWait >= 0) {
-                if (dWait < distTarget) { distTarget = dWait; vTarget = 0; }
-                stateLabel = `Ожидание разъезда №${loops.indexOf(sc) + 1}`;
-              }
-            }
-          } else {
-            stateLabel = `Проезд разъезда №${loops.indexOf(sc) + 1}`;
-          }
+            if (tr.dir === 1) { const d = (sc - hLoop - tr.L - 250) - tr.s; if (d >= 0) { if (d < distTarget) { distTarget=d; vTarget=0; } stateLabel = `Ожидание разъезда №${loops.indexOf(sc)+1}`; } }
+            else { const d = tr.s - (sc + hLoop + tr.L + 250); if (d >= 0) { if (d < distTarget) { distTarget=d; vTarget=0; } stateLabel = `Ожидание разъезда №${loops.indexOf(sc)+1}`; } }
+          } else stateLabel = `Проезд разъезда №${loops.indexOf(sc)+1}`;
         } else if (isSameDirBusy) {
-          // Поезд того же направления, что и waiter — ждёт снаружи
-          if (tr.dir === 1) {
-            const waitPos = sc - hLoop - tr.L - 300;
-            const dWait = waitPos - tr.s;
-            if (dWait >= 0 && dWait < 5000) {
-              if (dWait < distTarget) { distTarget = dWait; vTarget = 0; }
-              stateLabel = `Ожидание у разъезда №${loops.indexOf(sc) + 1}`;
-            }
-          } else {
-            const waitPos = sc + hLoop + tr.L + 300;
-            const dWait = tr.s - waitPos;
-            if (dWait >= 0 && dWait < 5000) {
-              if (dWait < distTarget) { distTarget = dWait; vTarget = 0; }
-              stateLabel = `Ожидание у разъезда №${loops.indexOf(sc) + 1}`;
-            }
-          }
+          if (tr.dir === 1) { const d = (sc - hLoop - tr.L - 300) - tr.s; if (d >= 0 && d < 5000) { if (d < distTarget) { distTarget=d; vTarget=0; } stateLabel = `Ожидание у разъезда №${loops.indexOf(sc)+1}`; } }
+          else { const d = tr.s - (sc + hLoop + tr.L + 300); if (d >= 0 && d < 5000) { if (d < distTarget) { distTarget=d; vTarget=0; } stateLabel = `Ожидание у разъезда №${loops.indexOf(sc)+1}`; } }
         }
       }
 
-      // Дистанция до попутных поездов (одинаковое направление)
       for (const o of trains) {
-        if (o.id === tr.id || o.finished || o.dir !== tr.dir) continue;
-        if (t < o.tStart) continue;
+        if (o.id === tr.id || o.finished || o.dir !== tr.dir || t < o.tStart) continue;
         const ahead = tr.dir === 1 ? (o.s > tr.s) : (o.s < tr.s);
         if (ahead) {
           const oTail = o.s - o.dir * o.L;
@@ -967,66 +637,40 @@ function runSimulation() {
           if (D > 0 && D < 3 * minDist) {
             vLimitEff = Math.min(vLimitEff, Math.max(o.v, 0));
             const safeD = Math.max(D - minDist, 0);
-            if (safeD < distTarget) {
-              distTarget = safeD;
-              vTarget = Math.min(vTarget, o.v);
-            }
+            if (safeD < distTarget) { distTarget = safeD; vTarget = Math.min(vTarget, o.v); }
           }
         }
       }
 
-      // Защита от лобового столкновения на перегоне (вне разъезда или на разных ветках)
       for (const o of trains) {
-        if (o.id === tr.id || o.finished || o.dir === tr.dir) continue;
-        if (t < o.tStart) continue;
-
-        const sameLoopDifferentSide = (tr.activeLoop !== null && o.activeLoop === tr.activeLoop && tr.activeSide !== o.activeSide);
-        if (sameLoopDifferentSide) continue;
-
+        if (o.id === tr.id || o.finished || o.dir === tr.dir || t < o.tStart) continue;
+        if (tr.activeLoop !== null && o.activeLoop === tr.activeLoop && tr.activeSide !== o.activeSide) continue;
         const gap = tr.dir === 1 ? (o.s - tr.s) : (tr.s - o.s);
-        const requiredGap = Math.max(minDist, 400);
-        if (gap > 0 && gap < requiredGap + 250) {
+        const req = Math.max(minDist, 400);
+        if (gap > 0 && gap < req + 250) {
           vLimitEff = 0;
-          const stopDist = Math.max(0, gap - requiredGap);
-          if (stopDist < distTarget) {
-            distTarget = stopDist;
-            vTarget = 0;
-            stateLabel = `Стоп: встречный №${o.id}`;
-          }
+          const stopD = Math.max(0, gap - req);
+          if (stopD < distTarget) { distTarget = stopD; vTarget = 0; stateLabel = `Стоп: встречный №${o.id}`; }
         }
       }
 
-      // Расчёт желаемой скорости и ускорения
-      const vBrakeBound = Math.sqrt(Math.max(0, vTarget * vTarget + 2 * Math.abs(tr.aBrake) * Math.max(0, distTarget - margin)));
+      const vBrakeBound = Math.sqrt(Math.max(0, vTarget*vTarget + 2*Math.abs(tr.aBrake)*Math.max(0, distTarget - margin)));
       const vDesired = Math.min(vLimitEff, vBrakeBound);
-
       let a = 0;
       if (tr.v < vDesired - 0.02) a = tr.aAcc;
       else if (tr.v > vDesired + 0.02) a = tr.aBrake;
-
       let vNew = tr.v + a * DT;
       if (vNew > vLimitEff) vNew = vLimitEff;
       if (vNew < 0) vNew = 0;
-
       let ds = tr.dir * (tr.v * DT + 0.5 * a * DT * DT);
-      if (Math.abs(ds) > Math.abs(distTarget) && distTarget < 60) {
-        ds = tr.dir * distTarget;
-        vNew = 0;
-      }
-
-      tr.s += ds;
-      tr.v = vNew;
-      tr.stateText = stateLabel;
+      if (Math.abs(ds) > Math.abs(distTarget) && distTarget < 60) { ds = tr.dir * distTarget; vNew = 0; }
+      tr.s += ds; tr.v = vNew; tr.stateText = stateLabel;
     }
-
     if (stepCount % Math.round(FRAME_STEP_SEC / DT) === 0) capture();
-    t += DT;
-    stepCount++;
-
+    t += DT; stepCount++;
     if (activeCount === 0 && t > maxStart + 10) break;
   }
   capture();
-
   return { trains, frames, maxTime: t, loops, hLoop, sMax, minDist, limits };
 }
 
@@ -1036,407 +680,265 @@ function getTrainsAt(time) {
   const i0 = Math.min(SIM.frames.length - 1, Math.max(0, Math.floor(rawIdx)));
   const i1 = Math.min(SIM.frames.length - 1, i0 + 1);
   const frac = Math.max(0, Math.min(1, rawIdx - i0));
-  const f0 = SIM.frames[i0];
-  const f1 = SIM.frames[i1];
-
+  const f0 = SIM.frames[i0], f1 = SIM.frames[i1];
   return f0.map((a, idx) => {
     const b = f1[idx] || a;
-    return {
-      ...a,
-      s: a.s + (b.s - a.s) * frac,
-      tail: a.tail + (b.tail - a.tail) * frac,
-      v: a.v + (b.v - a.v) * frac,
-      vKmh: a.vKmh + (b.vKmh - a.vKmh) * frac,
-      activeLoop: a.activeLoop !== null ? a.activeLoop : b.activeLoop,
-      activeSide: a.activeLoop !== null ? a.activeSide : b.activeSide
-    };
+    return { ...a, s: a.s + (b.s - a.s)*frac, tail: a.tail + (b.tail - a.tail)*frac, v: a.v + (b.v - a.v)*frac, vKmh: a.vKmh + (b.vKmh - a.vKmh)*frac,
+      activeLoop: a.activeLoop !== null ? a.activeLoop : b.activeLoop, activeSide: a.activeLoop !== null ? a.activeSide : b.activeSide };
   });
 }
 
-function drawTrack() {
-  const canvas = document.getElementById('track_canvas');
+function setupCanvas(canvas, cssW, cssH) {
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const w = Math.max(1, Math.round(cssW * dpr)), h = Math.max(1, Math.round(cssH * dpr));
+  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
   const ctx = canvas.getContext('2d');
-  const dpr = window.devicePixelRatio || 1;
-  const w = canvas.clientWidth;
-  const h = 390;
-  canvas.width = w * dpr;
-  canvas.height = h * dpr;
-  ctx.scale(dpr, dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return { ctx, w: cssW, h: cssH, dpr };
+}
 
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(0, 0, w, h);
-
-  if (!SIM) return;
-  const { sMax, loops, hLoop, limits } = SIM;
-  const marginL = 45, marginR = 45;
-  const usableW = w - marginL - marginR;
+function buildTrackBg(w, h, dpr, sMax, loops, hLoop, limits) {
+  const c = document.createElement('canvas');
+  c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
+  const ctx = c.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(0,0,w,h);
+  const marginL = 45, marginR = 45, usableW = w - marginL - marginR;
   const mapX = s => marginL + (s / sMax) * usableW;
-  const yCenter = h * 0.50;
-  const dyBranch = 54;
-  const hRamp = Math.min(650, hLoop * 0.30);
-
-  for (const [s1, s2, v] of limits) {
+  const yCenter = h * 0.50, dyBranch = 54, hRamp = Math.min(650, hLoop * 0.30);
+  for (const [s1,s2,v] of limits) {
     const x1 = mapX(s1), x2 = mapX(s2);
     ctx.fillStyle = v < 80 ? 'rgba(239,68,68,0.08)' : 'rgba(59,130,246,0.05)';
-    ctx.fillRect(x1, 10, x2 - x1, 24);
-    ctx.strokeStyle = 'rgba(0,0,0,0.06)';
-    ctx.strokeRect(x1, 10, x2 - x1, 24);
-    ctx.fillStyle = '#475569';
-    ctx.font = '600 11px system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText(v + ' км/ч', (x1 + x2) / 2, 26);
+    ctx.fillRect(x1, 10, x2-x1, 24);
+    ctx.strokeStyle = 'rgba(0,0,0,0.06)'; ctx.strokeRect(x1,10,x2-x1,24);
+    ctx.fillStyle = '#475569'; ctx.font = '600 11px system-ui, sans-serif'; ctx.textAlign='center';
+    ctx.fillText(v + ' км/ч', (x1+x2)/2, 26);
   }
-
-  ctx.strokeStyle = '#111827';
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.moveTo(mapX(0), yCenter);
-  ctx.lineTo(mapX(sMax), yCenter);
-  ctx.stroke();
-
+  ctx.strokeStyle = '#111827'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(mapX(0), yCenter); ctx.lineTo(mapX(sMax), yCenter); ctx.stroke();
   loops.forEach((sc, li) => {
-    const xStart = Math.max(0, sc - hLoop);
-    const xEnd = Math.min(sMax, sc + hLoop);
-
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(mapX(xStart) + 1, yCenter - dyBranch - 20, mapX(xEnd) - mapX(xStart) - 2, (dyBranch + 20) * 2);
-
-    for (const side of [-1, +1]) {
-      ctx.strokeStyle = '#111827';
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      const steps = 80;
-      for (let k = 0; k <= steps; k++) {
-        const sPos = xStart + (xEnd - xStart) * (k / steps);
-        const p = profile(sPos - sc, hLoop, hRamp);
-        const x = mapX(sPos);
-        const y = yCenter + side * p * dyBranch;
-        if (k === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    const xStart = Math.max(0, sc - hLoop), xEnd = Math.min(sMax, sc + hLoop);
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(mapX(xStart)+1, yCenter-dyBranch-20, mapX(xEnd)-mapX(xStart)-2, (dyBranch+20)*2);
+    for (const side of [-1, 1]) {
+      ctx.strokeStyle = '#111827'; ctx.lineWidth = 2.5; ctx.beginPath();
+      for (let k=0;k<=80;k++) {
+        const sPos = xStart + (xEnd-xStart)*(k/80);
+        const p = profile(sPos-sc, hLoop, hRamp);
+        const x = mapX(sPos), y = yCenter + side*p*dyBranch;
+        if (k===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
       }
       ctx.stroke();
     }
-
     const redHalf = hLoop * 0.44;
-    const xR1 = mapX(Math.max(0, sc - redHalf));
-    const xR2 = mapX(Math.min(sMax, sc + redHalf));
-    const redW = Math.max(24, xR2 - xR1);
-    const redH = 20;
-
+    const xR1 = mapX(Math.max(0, sc - redHalf)), xR2 = mapX(Math.min(sMax, sc + redHalf));
+    const redW = Math.max(24, xR2 - xR1), redH = 20;
     ctx.fillStyle = '#ef4444';
-    ctx.fillRect(xR1, yCenter - dyBranch - redH / 2, redW, redH);
-    ctx.fillRect(xR1, yCenter + dyBranch - redH / 2, redW, redH);
-
-    ctx.fillStyle = '#64748b';
-    ctx.font = '600 11px system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText(`Разъезд №${li + 1} (${(sc / 1000).toFixed(1)} км)`, (mapX(xStart) + mapX(xEnd)) / 2, yCenter + dyBranch + 38);
+    ctx.fillRect(xR1, yCenter-dyBranch-redH/2, redW, redH);
+    ctx.fillRect(xR1, yCenter+dyBranch-redH/2, redW, redH);
+    ctx.fillStyle = '#64748b'; ctx.font='600 11px system-ui, sans-serif'; ctx.textAlign='center';
+    ctx.fillText(`Разъезд №${li+1} (${(sc/1000).toFixed(1)} км)`, (mapX(xStart)+mapX(xEnd))/2, yCenter+dyBranch+38);
   });
+  ctx.fillStyle = '#94a3b8'; ctx.font='12px system-ui, sans-serif';
+  ctx.textAlign='left'; ctx.fillText('0 км', mapX(0)-8, h-10);
+  ctx.textAlign='right'; ctx.fillText((sMax/1000).toFixed(0)+' км', mapX(sMax)+8, h-10);
+  return c;
+}
 
-  ctx.fillStyle = '#94a3b8';
-  ctx.font = '12px system-ui, sans-serif';
-  ctx.textAlign = 'left';
-  ctx.fillText('0 км', mapX(0) - 8, h - 10);
-  ctx.textAlign = 'right';
-  ctx.fillText((sMax / 1000).toFixed(0) + ' км', mapX(sMax) + 8, h - 10);
+function drawTrack(forceBg=false) {
+  const canvas = $('track_canvas');
+  const w = canvas.clientWidth || 800, h = 390;
+  const { ctx, dpr } = setupCanvas(canvas, w, h);
+  if (!SIM) return;
+  const key = [w,h,dpr,SIM.sMax,SIM.hLoop,SIM.loops.join(','),SIM.limits.map(r=>r.join(',')).join(';')].join('|');
+  if (forceBg || !bgCache || bgCacheKey !== key) { bgCache = buildTrackBg(w, h, dpr, SIM.sMax, SIM.loops, SIM.hLoop, SIM.limits); bgCacheKey = key; }
+  ctx.drawImage(bgCache, 0, 0, w, h);
 
+  const { sMax, loops, hLoop } = SIM;
+  const marginL = 45, marginR = 45, usableW = w - marginL - marginR;
+  const mapX = s => marginL + (s / sMax) * usableW;
+  const yCenter = h * 0.50, dyBranch = 54, hRamp = Math.min(650, hLoop * 0.30);
   const trains = getTrainsAt(tCur);
   const trainThickness = 16;
-
   for (const tr of trains) {
     if (!tr.started) continue;
-
-    const steps = 32;
-    const pts = [];
-    for (let k = 0; k <= steps; k++) {
-      const frac = k / steps;
-      const sPos = tr.tail + (tr.s - tr.tail) * frac;
-      const clampedS = Math.max(0, Math.min(sMax, sPos));
-      const x = mapX(clampedS);
+    const steps = 28, pts = [];
+    for (let k=0;k<=steps;k++) {
+      const sPos = tr.tail + (tr.s - tr.tail)*(k/steps);
+      const clamped = Math.max(0, Math.min(sMax, sPos));
+      const x = mapX(clamped);
       let y = yCenter;
-
       if (tr.activeLoop !== null) {
-        const sc = tr.activeLoop;
-        const p = profile(sPos - sc, hLoop, hRamp);
-        if (p > 0) {
-          y = yCenter + tr.activeSide * p * dyBranch;
-        }
+        const p = profile(sPos - tr.activeLoop, hLoop, hRamp);
+        if (p > 0) y = yCenter + tr.activeSide * p * dyBranch;
       }
-      pts.push({ x, y });
+      pts.push({x,y});
     }
-
-    ctx.strokeStyle = '#111827';
-    ctx.lineWidth = trainThickness;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    ctx.beginPath();
-    pts.forEach((p, idx) => idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
-    ctx.stroke();
-
-    ctx.strokeStyle = 'rgba(255,255,255,0.28)';
-    ctx.lineWidth = 1;
-    for (let d = 1; d < 7; d++) {
-      const idx = Math.round((d / 7) * steps);
-      const p = pts[idx];
-      ctx.beginPath();
-      ctx.moveTo(p.x, p.y - trainThickness / 2 + 1);
-      ctx.lineTo(p.x, p.y + trainThickness / 2 - 1);
-      ctx.stroke();
-    }
-
-    const headPt = pts[pts.length - 1];
-    ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 10px system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(tr.dir === 1 ? '▶' : '◀', headPt.x, headPt.y);
-
-    const midPt = pts[Math.floor(pts.length / 2)];
-    ctx.fillStyle = '#0f172a';
-    ctx.font = '700 10px system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'bottom';
-    const labelY = midPt.y < yCenter ? midPt.y - 13 : midPt.y + 17;
-    ctx.fillText(`№${tr.id} ${tr.vKmh.toFixed(0)}`, midPt.x, labelY);
+    ctx.strokeStyle = '#111827'; ctx.lineWidth = trainThickness; ctx.lineCap='round'; ctx.lineJoin='round';
+    ctx.beginPath(); pts.forEach((p,i)=> i===0?ctx.moveTo(p.x,p.y):ctx.lineTo(p.x,p.y)); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,0.28)'; ctx.lineWidth = 1;
+    for (let d=1;d<7;d++) { const p = pts[Math.round((d/7)*steps)]; ctx.beginPath(); ctx.moveTo(p.x, p.y-trainThickness/2+1); ctx.lineTo(p.x, p.y+trainThickness/2-1); ctx.stroke(); }
+    const head = pts[pts.length-1]; ctx.fillStyle='#ffffff'; ctx.font='bold 10px system-ui, sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText(tr.dir===1?'▶':'◀', head.x, head.y);
+    const mid = pts[Math.floor(pts.length/2)];
+    ctx.fillStyle='#0f172a'; ctx.font='700 10px system-ui, sans-serif'; ctx.textBaseline='bottom';
+    ctx.fillText(`№${tr.id} ${tr.vKmh.toFixed(0)}`, mid.x, mid.y < yCenter ? mid.y - 13 : mid.y + 17);
   }
 }
 
 function drawChart(canvasId, series, opts) {
-  const canvas = document.getElementById(canvasId);
-  const ctx = canvas.getContext('2d');
-  const dpr = window.devicePixelRatio || 1;
-  const w = canvas.clientWidth;
-  const h = canvas.clientHeight;
-  canvas.width = w * dpr;
-  canvas.height = h * dpr;
-  ctx.scale(dpr, dpr);
-
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(0, 0, w, h);
-
-  const padL = 44, padR = 14, padT = 10, padB = 26;
-  const pw = w - padL - padR;
-  const ph = h - padT - padB;
-
-  const minX = opts.minX ?? 0;
-  const maxX = opts.maxX ?? 1;
-  const minY = opts.minY ?? 0;
-  const maxY = opts.maxY ?? 1;
-
-  const mapX = x => padL + ((x - minX) / (maxX - minX || 1)) * pw;
-  const mapY = y => padT + ph - ((y - minY) / (maxY - minY || 1)) * ph;
-
-  ctx.strokeStyle = '#e2e8f0';
-  ctx.lineWidth = 1;
-  ctx.font = '10px system-ui, sans-serif';
-  ctx.fillStyle = '#64748b';
-
-  for (let i = 0; i <= 4; i++) {
-    const yy = padT + (ph * i) / 4;
-    ctx.beginPath(); ctx.moveTo(padL, yy); ctx.lineTo(padL + pw, yy); ctx.stroke();
-    const vY = maxY - ((maxY - minY) * i) / 4;
-    ctx.textAlign = 'right';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(vY.toFixed(0), padL - 5, yy);
-  }
-  for (let i = 0; i <= 4; i++) {
-    const xx = padL + (pw * i) / 4;
-    ctx.beginPath(); ctx.moveTo(xx, padT); ctx.lineTo(xx, padT + ph); ctx.stroke();
-    const vX = minX + ((maxX - minX) * i) / 4;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'top';
-    ctx.fillText(vX.toFixed(1), xx, padT + ph + 5);
-  }
-
-  if (opts.hLine !== undefined) {
-    const yy = mapY(opts.hLine);
-    ctx.strokeStyle = '#ef4444';
-    ctx.setLineDash([5, 4]);
-    ctx.beginPath(); ctx.moveTo(padL, yy); ctx.lineTo(padL + pw, yy); ctx.stroke();
-    ctx.setLineDash([]);
-  }
-
+  const canvas = $(canvasId);
+  const w = canvas.clientWidth || 300, h = canvas.clientHeight || 220;
+  const { ctx } = setupCanvas(canvas, w, h);
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(0,0,w,h);
+  const padL=44,padR=14,padT=10,padB=26,pw=w-padL-padR,ph=h-padT-padB;
+  const minX=opts.minX??0, maxX=opts.maxX??1, minY=opts.minY??0, maxY=opts.maxY??1;
+  const mapX=x=>padL+((x-minX)/(maxX-minX||1))*pw, mapY=y=>padT+ph-((y-minY)/(maxY-minY||1))*ph;
+  ctx.strokeStyle='#e2e8f0'; ctx.lineWidth=1; ctx.font='10px system-ui, sans-serif'; ctx.fillStyle='#64748b';
+  for (let i=0;i<=4;i++) { const yy=padT+ph*i/4; ctx.beginPath(); ctx.moveTo(padL,yy); ctx.lineTo(padL+pw,yy); ctx.stroke();
+    const vY=maxY-(maxY-minY)*i/4; ctx.textAlign='right'; ctx.textBaseline='middle'; ctx.fillText(vY.toFixed(0), padL-5, yy); }
+  for (let i=0;i<=4;i++) { const xx=padL+pw*i/4; ctx.beginPath(); ctx.moveTo(xx,padT); ctx.lineTo(xx,padT+ph); ctx.stroke();
+    const vX=minX+(maxX-minX)*i/4; ctx.textAlign='center'; ctx.textBaseline='top'; ctx.fillText(vX.toFixed(1), xx, padT+ph+5); }
+  if (opts.hLine !== undefined) { const yy=mapY(opts.hLine); ctx.strokeStyle='#ef4444'; ctx.setLineDash([5,4]); ctx.beginPath(); ctx.moveTo(padL,yy); ctx.lineTo(padL+pw,yy); ctx.stroke(); ctx.setLineDash([]); }
   for (const s of series) {
     if (!s.points.length) continue;
-    ctx.strokeStyle = s.color;
-    ctx.lineWidth = s.width || 1.8;
-    ctx.setLineDash(s.dash || []);
-    ctx.beginPath();
-    s.points.forEach((pt, idx) => {
-      const px = mapX(pt[0]), py = mapY(pt[1]);
-      if (idx === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
-    });
-    ctx.stroke();
-    ctx.setLineDash([]);
+    ctx.strokeStyle=s.color; ctx.lineWidth=s.width||1.8; ctx.setLineDash(s.dash||[]);
+    ctx.beginPath(); s.points.forEach((pt,i)=>{ const px=mapX(pt[0]),py=mapY(pt[1]); i===0?ctx.moveTo(px,py):ctx.lineTo(px,py); }); ctx.stroke(); ctx.setLineDash([]);
   }
-
-  if (opts.timeLine !== undefined) {
-    const tx = mapX(opts.timeLine);
-    ctx.strokeStyle = '#0f172a';
-    ctx.lineWidth = 1.5;
-    ctx.setLineDash([3, 3]);
-    ctx.beginPath(); ctx.moveTo(tx, padT); ctx.lineTo(tx, padT + ph); ctx.stroke();
-    ctx.setLineDash([]);
-  }
+  if (opts.timeLine !== undefined) { const tx=mapX(opts.timeLine); ctx.strokeStyle='#0f172a'; ctx.lineWidth=1.5; ctx.setLineDash([3,3]); ctx.beginPath(); ctx.moveTo(tx,padT); ctx.lineTo(tx,padT+ph); ctx.stroke(); ctx.setLineDash([]); }
 }
 
 function drawCharts() {
   if (!SIM) return;
-  const maxTMin = SIM.maxTime / 60;
-  const curMin = tCur / 60;
+  const maxTMin = SIM.maxTime / 60, curMin = tCur / 60;
   const frameIdx = Math.min(SIM.frames.length - 1, Math.max(0, Math.floor(tCur / FRAME_STEP_SEC)));
-  const stride = Math.max(1, Math.ceil((frameIdx + 1) / 350));
+  const stride = Math.max(1, Math.ceil((frameIdx + 1) / 260));
 
   const vsSeries = [];
   SIM.trains.forEach((tr, i) => {
     const pts = [];
-    for (let k = 0; k <= frameIdx; k += stride) {
-      const f = SIM.frames[k][i];
-      if (!f.started) continue;
-      pts.push([f.s / 1000, f.vKmh]);
-    }
-    vsSeries.push({ points: pts, color: tr.chartColor, width: 1.7 });
+    for (let k=0;k<=frameIdx;k+=stride) { const f = SIM.frames[k][i]; if (!f.started) continue; pts.push([f.s/1000, f.vKmh]); }
+    vsSeries.push({ points: pts, color: tr.chartColor, width: 1.6 });
   });
   const limPts = [];
-  for (const [s1, s2, v] of SIM.limits) {
-    limPts.push([s1 / 1000, v], [s2 / 1000, v]);
-  }
-  vsSeries.push({ points: limPts, color: '#94a3b8', dash: [4, 3], width: 1.5 });
-  drawChart('ch_vs', vsSeries, { minX: 0, maxX: SIM.sMax / 1000, minY: 0, maxY: 105 });
+  for (const [s1,s2,v] of SIM.limits) limPts.push([s1/1000,v],[s2/1000,v]);
+  vsSeries.push({ points: limPts, color: '#94a3b8', dash: [4,3], width: 1.4 });
+  drawChart('ch_vs', vsSeries, { minX:0, maxX: SIM.sMax/1000, minY:0, maxY:105 });
 
   const vtSeries = [];
   SIM.trains.forEach((tr, i) => {
     const pts = [];
-    for (let k = 0; k <= frameIdx; k += stride) {
-      const f = SIM.frames[k][i];
-      if (!f.started) continue;
-      pts.push([f.t / 60, f.vKmh]);
-    }
-    vtSeries.push({ points: pts, color: tr.chartColor, width: 1.7 });
+    for (let k=0;k<=frameIdx;k+=stride) { const f = SIM.frames[k][i]; if (!f.started) continue; pts.push([f.t/60, f.vKmh]); }
+    vtSeries.push({ points: pts, color: tr.chartColor, width: 1.6 });
   });
-  drawChart('ch_vt', vtSeries, { minX: 0, maxX: maxTMin, minY: 0, maxY: 105, timeLine: curMin });
+  drawChart('ch_vt', vtSeries, { minX:0, maxX:maxTMin, minY:0, maxY:105, timeLine: curMin });
 
   const stSeries = [];
   SIM.trains.forEach((tr, i) => {
-    const ptsH = [], ptsT = [];
-    for (let k = 0; k <= frameIdx; k += stride) {
-      const f = SIM.frames[k][i];
-      if (!f.started) continue;
-      ptsH.push([f.t / 60, f.s / 1000]);
-      ptsT.push([f.t / 60, f.tail / 1000]);
-    }
-    stSeries.push({ points: ptsH, color: tr.chartColor, width: 1.7 });
-    stSeries.push({ points: ptsT, color: tr.chartColor, dash: [4, 3], width: 1.1 });
+    const ptsH=[], ptsT=[];
+    for (let k=0;k<=frameIdx;k+=stride) { const f = SIM.frames[k][i]; if (!f.started) continue; ptsH.push([f.t/60, f.s/1000]); ptsT.push([f.t/60, f.tail/1000]); }
+    stSeries.push({ points: ptsH, color: tr.chartColor, width: 1.6 });
+    stSeries.push({ points: ptsT, color: tr.chartColor, dash: [4,3], width: 1.0 });
   });
-  drawChart('ch_st', stSeries, { minX: 0, maxX: maxTMin, minY: 0, maxY: SIM.sMax / 1000, timeLine: curMin });
+  drawChart('ch_st', stSeries, { minX:0, maxX:maxTMin, minY:0, maxY:SIM.sMax/1000, timeLine: curMin });
 
   const distSeries = [];
-  for (let i = 0; i < SIM.trains.length; i++) {
-    for (let j = i + 1; j < SIM.trains.length; j++) {
-      const pts = [];
-      for (let k = 0; k <= frameIdx; k += stride) {
-        const fA = SIM.frames[k][i];
-        const fB = SIM.frames[k][j];
-        if (!fA.started || !fB.started) continue;
-        const d = Math.abs(fA.s - fB.s);
-        pts.push([fA.t / 60, d]);
-      }
-      distSeries.push({
-        points: pts,
-        color: CHART_COLORS[(i + j) % CHART_COLORS.length],
-        width: 1.3
-      });
-    }
+  for (let i=0;i<SIM.trains.length;i++) for (let j=i+1;j<SIM.trains.length;j++) {
+    const pts = [];
+    for (let k=0;k<=frameIdx;k+=stride) { const a = SIM.frames[k][i], b = SIM.frames[k][j]; if (!a.started || !b.started) continue; pts.push([a.t/60, Math.abs(a.s-b.s)]); }
+    distSeries.push({ points: pts, color: CHART_COLORS[(i+j)%CHART_COLORS.length], width: 1.3 });
   }
-  drawChart('ch_dist', distSeries, {
-    minX: 0, maxX: maxTMin, minY: 0, maxY: 12000,
-    hLine: SIM.minDist, timeLine: curMin
-  });
+  drawChart('ch_dist', distSeries, { minX:0, maxX:maxTMin, minY:0, maxY:12000, hLine: SIM.minDist, timeLine: curMin });
 }
 
 function updateTrainCards() {
-  const container = document.getElementById('train_strip');
+  const cont = $('train_strip');
   const trains = getTrainsAt(tCur);
-  container.innerHTML = '';
-  trains.forEach(tr => {
-    if (!tr.started) return;
-    const div = document.createElement('div');
-    div.className = 'train-pill';
-    div.style.borderLeftColor = tr.chartColor;
-    div.innerHTML = `
-      <div>
-        <div class="name">№${tr.id} ${tr.name}</div>
-        <div class="state">${tr.stateText} ${tr.dir === 1 ? '→' : '←'}</div>
-      </div>
+  const html = trains.filter(tr => tr.started).map(tr => `
+    <div class="train-pill" style="border-left-color:${tr.chartColor}">
+      <div><div class="name">№${tr.id} ${tr.name}</div><div class="state">${tr.stateText} ${tr.dir===1?'→':'←'}</div></div>
       <div class="speed">${tr.vKmh.toFixed(0)}<br><small style="font-weight:400;color:#64748b;">км/ч</small></div>
-    `;
-    container.appendChild(div);
-  });
+    </div>`).join('');
+  if (cont.dataset.sig !== html) { cont.innerHTML = html; cont.dataset.sig = html; }
 }
 
-function renderAll() {
-  document.getElementById('lbl_time_min').textContent = (tCur / 60).toFixed(1);
-  document.getElementById('lbl_time_sec').textContent = Math.round(tCur) + ' сек';
-  document.getElementById('inp_time_slider').value = tCur;
-  document.getElementById('inp_time_manual').value = Math.round(tCur);
-  drawTrack();
-  drawCharts();
-  updateTrainCards();
+function renderAll(force=false) {
+  const now = performance.now();
+  if (force || now - lastDomUpdate > 90 || Math.abs(tCur - lastShownTime) >= 0.5) {
+    lastShownTime = tCur;
+    lastDomUpdate = now;
+    $('lbl_time_min').textContent = (tCur / 60).toFixed(1);
+    $('lbl_time_sec').textContent = Math.round(tCur) + ' сек';
+    $('inp_time_slider').value = tCur;
+    $('inp_time_manual').value = Math.round(tCur);
+  }
+  drawTrack(force);
+  if (force || now - lastChartDraw > 100) { lastChartDraw = now; drawCharts(); }
+  if (force || now - lastDomUpdate < 5) updateTrainCards();
 }
 
 function recalculate() {
-  playing = false;
-  document.getElementById('btn_play2').textContent = '▶ Пуск';
+  playing = false; $('btn_play2').textContent = '▶ Пуск';
   readGlobalParams();
   SIM = runSimulation();
-  tCur = 0;
-  document.getElementById('inp_time_slider').max = Math.ceil(SIM.maxTime);
-  renderAll();
+  tCur = 0; lastShownTime = -1;
+  $('inp_time_slider').max = Math.ceil(SIM.maxTime);
+  renderAll(true);
 }
 
-document.getElementById('btn_recalc').addEventListener('click', recalculate);
-document.getElementById('btn_reset').addEventListener('click', () => {
-  initDefaultTrains();
-  renderTrainsEditor();
-  recalculate();
-});
-
+$('btn_recalc').addEventListener('click', recalculate);
+$('btn_reset').addEventListener('click', () => { initDefaultTrains(); renderTrainsEditor(); recalculate(); });
 function togglePlay() {
   if (!SIM) return;
   if (tCur >= SIM.maxTime - 1) tCur = 0;
   playing = !playing;
-  document.getElementById('btn_play2').textContent = playing ? '⏸ Пауза' : '▶ Пуск';
+  $('btn_play2').textContent = playing ? '⏸ Пауза' : '▶ Пуск';
+  lastTick = performance.now();
 }
-document.getElementById('btn_play2').addEventListener('click', togglePlay);
+$('btn_play2').addEventListener('click', togglePlay);
+$('inp_time_slider').addEventListener('input', e => { tCur = +e.target.value; lastShownTime = -1; renderAll(true); });
+$('inp_time_manual').addEventListener('change', e => { let v = +e.target.value || 0; if (SIM) v = Math.max(0, Math.min(SIM.maxTime, v)); tCur = v; lastShownTime=-1; renderAll(true); });
 
-document.getElementById('inp_time_slider').addEventListener('input', e => {
-  tCur = +e.target.value;
-  renderAll();
+$('sel_preset_type').addEventListener('change', updatePresetDescription);
+$('btn_add_train').addEventListener('click', () => {
+  const typeKey = $('sel_preset_type').value, dirMode = $('sel_preset_dir').value;
+  const nextId = appState.trains.reduce((m,t)=>Math.max(m,t.id),0)+1;
+  appState.trains.push(makeTrainFromPreset(typeKey, nextId, appState.trains, dirMode));
+  renderTrainsEditor(); scheduleRecalc();
+});
+$('btn_add_ten').addEventListener('click', () => {
+  readGlobalParams();
+  const keys = ['passenger','freight','suburban','express','freight','passenger','suburban','freight','express','shunting'];
+  appState.trains = [];
+  for (let i=0;i<10;i++) appState.trains.push(makeTrainFromPreset(keys[i%keys.length], i+1, appState.trains, i%2===0?'forward':'backward'));
+  renderTrainsEditor(); scheduleRecalc();
 });
 
-document.getElementById('inp_time_manual').addEventListener('change', e => {
-  let v = +e.target.value || 0;
-  if (SIM) v = Math.max(0, Math.min(SIM.maxTime, v));
-  tCur = v;
-  renderAll();
-});
+['g_smax','g_mindist','g_loops','g_hloop','g_vsiding','g_limits'].forEach(id => $(id).addEventListener('change', scheduleRecalc));
 
-['g_smax', 'g_mindist', 'g_loops', 'g_hloop', 'g_vsiding', 'g_limits'].forEach(id => {
-  document.getElementById(id).addEventListener('change', recalculate);
-});
+let resizeTimer = null;
+function onResize() { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { bgCache = null; renderAll(true); }, 120); }
+window.addEventListener('resize', onResize);
+if (window.ResizeObserver) {
+  const ro = new ResizeObserver(onResize);
+  ro.observe($('track_canvas'));
+  ro.observe(document.querySelector('.charts-grid'));
+}
 
-window.addEventListener('resize', renderAll);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) lastTick = performance.now();
+  else { lastTick = performance.now(); renderAll(true); }
+});
 
 function loop(now) {
   if (playing && SIM) {
-    const dtReal = Math.min(0.08, (now - lastTick) / 1000 || 0.016);
-    const mult = +document.getElementById('inp_speed_anim').value;
+    if (!lastTick) lastTick = now;
+    let dtReal = (now - lastTick) / 1000;
+    if (!isFinite(dtReal) || dtReal < 0) dtReal = 0.016;
+    if (dtReal > 0.5) dtReal = 0.016; // возврат из фона — не прыгаем
+    dtReal = Math.min(dtReal, 0.25);
+    const mult = +$('inp_speed_anim').value;
     tCur += dtReal * mult;
-    if (tCur >= SIM.maxTime) {
-      tCur = SIM.maxTime;
-      playing = false;
-      document.getElementById('btn_play2').textContent = '▶ Пуск';
-    }
-    renderAll();
+    if (tCur >= SIM.maxTime) { tCur = SIM.maxTime; playing = false; $('btn_play2').textContent = '▶ Пуск'; }
+    renderAll(false);
   }
   lastTick = now;
   requestAnimationFrame(loop);
