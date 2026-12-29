@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Интеллектуальный диспетчер — Типы поездов и разъезды</title>
+<title>Интеллектуальный диспетчер — Разъезды без столкновений</title>
 <style>
   :root {
     --bg: #f1f5f9;
@@ -147,7 +147,7 @@
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(265px, 1fr));
     gap: 10px;
-    max-height: 310px;
+    max-height: 340px;
     overflow-y: auto;
     padding-right: 4px;
   }
@@ -252,7 +252,7 @@
 
 <div class="sidebar">
   <div class="brand">Интеллектуальный диспетчер</div>
-  <div class="brand-sub">Однопутка · Разъезды · Типы поездов</div>
+  <div class="brand-sub">Однопутка · Безопасные разъезды · Типы поездов</div>
 
   <div class="section-title">Участок и разъезды</div>
   <div class="grid-2">
@@ -315,11 +315,11 @@
   <div class="card">
     <div class="card-title">
       <span>Поезда и их характеристики <span class="badge-type" id="lbl_train_count">0</span></span>
-      <span class="hint">Добавляйте поезда разных типов или редактируйте параметры вручную</span>
+      <span class="hint">Можно выбирать тип поезда и направление: с начала (0) или с конечной (S)</span>
     </div>
 
     <div class="preset-toolbar">
-      <label style="font-size:12px;color:#475569;font-weight:600;">Тип добавляемого поезда:</label>
+      <label style="font-size:12px;color:#475569;font-weight:600;">Тип:</label>
       <select id="sel_preset_type">
         <option value="passenger">Пассажирский</option>
         <option value="freight">Грузовой</option>
@@ -327,6 +327,14 @@
         <option value="express">Скорый (экспресс)</option>
         <option value="shunting">Маневровый / тех.</option>
       </select>
+
+      <label style="font-size:12px;color:#475569;font-weight:600;">Откуда:</label>
+      <select id="sel_preset_dir">
+        <option value="auto" selected>Авто (чередовать)</option>
+        <option value="forward">С начала (0) → На конечную (S)</option>
+        <option value="backward">С конечной (S) → В начало (0)</option>
+      </select>
+
       <button id="btn_add_train" class="accent">+ Добавить выбранный тип</button>
       <button id="btn_add_ten">Создать 10 поездов (микс)</button>
       <div class="preset-desc" id="preset_desc"></div>
@@ -338,7 +346,7 @@
   <div class="card">
     <div class="card-title">
       <span>Схема однопутного участка и разъездов</span>
-      <span class="hint">Чёрные составы · Красные блоки — места объезда встречных поездов</span>
+      <span class="hint">Чёрные составы · Красные блоки — разъездные ветки · Встречные расходятся по разным ветвям</span>
     </div>
     <canvas id="track_canvas" height="390"></canvas>
   </div>
@@ -366,39 +374,18 @@
 </div>
 
 <script>
-const DT = 0.25;          // шаг физики, с
-const FRAME_STEP_SEC = 2; // сохраняем кадр каждые 2 с (для производительности при 10+ поездах)
-const MAX_FRAMES_SIM = 6500;
+const DT = 0.25;
+const FRAME_STEP_SEC = 1; // 1 кадр в секунду для плавной интерполяции
+const MAX_SIM_TIME = 6000;
 
 const CHART_COLORS = ['#2563eb', '#d97706', '#059669', '#7c3aed', '#db2777', '#0891b2', '#4b5563', '#ea580c', '#16a34a', '#9333ea'];
 
-// Стандартные типы поездов (пресеты)
 const TRAIN_PRESETS = {
-  passenger: {
-    label: 'Пассажирский',
-    nameBase: 'Пассажирский',
-    L: 900, vMax: 90, aAcc: 0.05, aBrake: -0.15
-  },
-  freight: {
-    label: 'Грузовой',
-    nameBase: 'Грузовой',
-    L: 1500, vMax: 65, aAcc: 0.02, aBrake: -0.07
-  },
-  suburban: {
-    label: 'Пригородный',
-    nameBase: 'Пригородный',
-    L: 650, vMax: 85, aAcc: 0.07, aBrake: -0.20
-  },
-  express: {
-    label: 'Скорый (экспресс)',
-    nameBase: 'Скорый',
-    L: 800, vMax: 100, aAcc: 0.06, aBrake: -0.18
-  },
-  shunting: {
-    label: 'Маневровый / тех.',
-    nameBase: 'Маневровый',
-    L: 450, vMax: 45, aAcc: 0.03, aBrake: -0.12
-  }
+  passenger: { label: 'Пассажирский', nameBase: 'Пассажирский', L: 900, vMax: 90, aAcc: 0.05, aBrake: -0.15 },
+  freight:   { label: 'Грузовой',     nameBase: 'Грузовой',     L: 1400, vMax: 65, aAcc: 0.02, aBrake: -0.07 },
+  suburban:  { label: 'Пригородный',  nameBase: 'Пригородный',  L: 650, vMax: 85, aAcc: 0.07, aBrake: -0.20 },
+  express:   { label: 'Скорый',       nameBase: 'Скорый',       L: 800, vMax: 100, aAcc: 0.06, aBrake: -0.18 },
+  shunting:  { label: 'Маневровый',   nameBase: 'Маневровый',   L: 450, vMax: 45, aAcc: 0.03, aBrake: -0.12 }
 };
 
 let appState = {
@@ -416,17 +403,24 @@ let tCur = 0;
 let playing = false;
 let lastTick = 0;
 
-function makeTrainFromPreset(typeKey, id, existingTrains) {
+function makeTrainFromPreset(typeKey, id, existingTrains, forcedDir = 'auto') {
   const p = TRAIN_PRESETS[typeKey] || TRAIN_PRESETS.passenger;
   const sameTypeCount = existingTrains.filter(t => t.typeKey === typeKey).length + 1;
-  const isForward = (existingTrains.length % 2 === 0); // чередуем направление
+
+  let isForward;
+  if (forcedDir === 'forward') isForward = true;
+  else if (forcedDir === 'backward') isForward = false;
+  else isForward = (existingTrains.length % 2 === 0);
+
   const sFrom = isForward ? 0 : appState.sMax;
   const sTo = isForward ? appState.sMax : 0;
+  const routePreset = isForward ? 'forward' : 'backward';
   const tStart = existingTrains.length === 0 ? 0 : Math.max(...existingTrains.map(t => t.tStart)) + 90;
 
   return {
     id,
     typeKey,
+    routePreset,
     name: `${p.nameBase} ${sameTypeCount}`,
     sFrom,
     sTo,
@@ -440,9 +434,9 @@ function makeTrainFromPreset(typeKey, id, existingTrains) {
 
 function initDefaultTrains() {
   appState.trains = [];
-  appState.trains.push(makeTrainFromPreset('passenger', 1, appState.trains));
-  appState.trains.push(makeTrainFromPreset('freight', 2, appState.trains));
-  appState.trains.push(makeTrainFromPreset('suburban', 3, appState.trains));
+  appState.trains.push(makeTrainFromPreset('passenger', 1, appState.trains, 'forward'));
+  appState.trains.push(makeTrainFromPreset('freight', 2, appState.trains, 'backward'));
+  appState.trains.push(makeTrainFromPreset('suburban', 3, appState.trains, 'forward'));
 }
 
 function parseLimits(str) {
@@ -474,7 +468,17 @@ function updatePresetDescription() {
   const key = document.getElementById('sel_preset_type').value;
   const p = TRAIN_PRESETS[key];
   document.getElementById('preset_desc').textContent =
-    `Длина: ${p.L} м · Vмакс: ${p.vMax} км/ч · Разгон: ${p.aAcc} м/с² · Торм.: ${p.aBrake} м/с²`;
+    `L=${p.L} м · V=${p.vMax} км/ч · a+=${p.aAcc} · a-=${p.aBrake}`;
+}
+
+function applyRoutePreset(tr) {
+  if (tr.routePreset === 'forward') {
+    tr.sFrom = 0;
+    tr.sTo = appState.sMax;
+  } else if (tr.routePreset === 'backward') {
+    tr.sFrom = appState.sMax;
+    tr.sTo = 0;
+  }
 }
 
 function renderTrainsEditor() {
@@ -483,6 +487,7 @@ function renderTrainsEditor() {
   document.getElementById('lbl_train_count').textContent = `${appState.trains.length} шт.`;
 
   appState.trains.forEach((tr, idx) => {
+    applyRoutePreset(tr);
     const col = CHART_COLORS[idx % CHART_COLORS.length];
     const presetLabel = TRAIN_PRESETS[tr.typeKey]?.label || 'Свой';
     const card = document.createElement('div');
@@ -496,7 +501,7 @@ function renderTrainsEditor() {
       </div>
       <div class="grid-2">
         <div class="field">
-          <label>Тип (пресет)</label>
+          <label>Тип</label>
           <select data-id="${tr.id}" data-key="typeKey">
             ${Object.entries(TRAIN_PRESETS).map(([k, v]) =>
               `<option value="${k}" ${tr.typeKey === k ? 'selected' : ''}>${v.label}</option>`
@@ -507,6 +512,14 @@ function renderTrainsEditor() {
           <label>Название</label>
           <input type="text" data-id="${tr.id}" data-key="name" value="${tr.name}">
         </div>
+      </div>
+      <div class="field">
+        <label>Маршрут (откуда → куда)</label>
+        <select data-id="${tr.id}" data-key="routePreset">
+          <option value="forward" ${tr.routePreset === 'forward' ? 'selected' : ''}>С начала (0) → На конечную (S)</option>
+          <option value="backward" ${tr.routePreset === 'backward' ? 'selected' : ''}>С конечной (S) → В начало (0)</option>
+          <option value="custom" ${tr.routePreset === 'custom' ? 'selected' : ''}>Вручную (координаты ниже)</option>
+        </select>
       </div>
       <div class="grid-3">
         <div class="field">
@@ -563,6 +576,14 @@ function renderTrainsEditor() {
           tr.aBrake = p.aBrake;
         }
         renderTrainsEditor();
+      } else if (key === 'routePreset') {
+        tr.routePreset = el.value;
+        applyRoutePreset(tr);
+        renderTrainsEditor();
+      } else if (key === 'sFrom' || key === 'sTo') {
+        tr[key] = parseFloat(el.value);
+        tr.routePreset = 'custom';
+        renderTrainsEditor();
       } else if (key === 'name') {
         tr.name = el.value;
       } else {
@@ -587,8 +608,9 @@ document.getElementById('sel_preset_type').addEventListener('change', updatePres
 
 document.getElementById('btn_add_train').addEventListener('click', () => {
   const typeKey = document.getElementById('sel_preset_type').value;
+  const dirMode = document.getElementById('sel_preset_dir').value;
   const nextId = appState.trains.reduce((m, t) => Math.max(m, t.id), 0) + 1;
-  appState.trains.push(makeTrainFromPreset(typeKey, nextId, appState.trains));
+  appState.trains.push(makeTrainFromPreset(typeKey, nextId, appState.trains, dirMode));
   renderTrainsEditor();
   recalculate();
 });
@@ -598,7 +620,7 @@ document.getElementById('btn_add_ten').addEventListener('click', () => {
   const keys = ['passenger', 'freight', 'suburban', 'express', 'freight', 'passenger', 'suburban', 'freight', 'express', 'shunting'];
   appState.trains = [];
   for (let i = 0; i < 10; i++) {
-    appState.trains.push(makeTrainFromPreset(keys[i % keys.length], i + 1, appState.trains));
+    appState.trains.push(makeTrainFromPreset(keys[i % keys.length], i + 1, appState.trains, i % 2 === 0 ? 'forward' : 'backward'));
   }
   renderTrainsEditor();
   recalculate();
@@ -622,9 +644,10 @@ function profile(u, H, R) {
 function runSimulation() {
   const { sMax, minDist, loops, hLoop, vSidingKmh, limits } = appState;
   const vSiding = vSidingKmh / 3.6;
-  const hRamp = Math.min(650, hLoop * 0.35);
+  const hRamp = Math.min(900, hLoop * 0.40);
 
   const trains = appState.trains.map((t, idx) => {
+    applyRoutePreset(t);
     const dir = t.sTo >= t.sFrom ? 1 : -1;
     return {
       ...t,
@@ -633,16 +656,15 @@ function runSimulation() {
       v: 0,
       finished: false,
       plannedLoop: null,
-      plannedSide: 0,
       activeLoop: null,
-      activeSide: 0,
+      activeSide: -dir, // +1 -> верхняя (-1), -1 -> нижняя (+1)
       stateText: 'Ожидание',
       chartColor: CHART_COLORS[idx % CHART_COLORS.length]
     };
   });
 
   const maxStart = trains.length ? Math.max(...trains.map(t => t.tStart)) : 0;
-  const maxSimTime = Math.min(MAX_FRAMES_SIM * FRAME_STEP_SEC, Math.max(4500, maxStart + 6500));
+  const maxSimTime = Math.min(MAX_SIM_TIME, Math.max(4500, maxStart + 6500));
 
   const frames = [];
   let t = 0;
@@ -672,10 +694,9 @@ function runSimulation() {
   while (t <= maxSimTime) {
     let activeCount = 0;
 
-    // 1. Планирование разъездов
+    // 1. Планирование разъездов для встречных пар
     for (const tr of trains) {
       tr.plannedLoop = null;
-      tr.plannedSide = 0;
     }
 
     for (let i = 0; i < trains.length; i++) {
@@ -688,14 +709,17 @@ function runSimulation() {
         const P = A.dir === 1 ? A : B;
         const M = A.dir === -1 ? A : B;
 
-        if (P.s >= M.s - 150) continue;
+        // Если уже разъехались (головы разошлись с запасом на длину) — не планируем
+        if (P.s >= M.s + 200) continue;
+
         const dist = M.s - P.s;
-        if (dist < 16000) {
+        if (dist < 18000) {
           let chosen = null;
           let bestScore = Infinity;
           const mid = (P.s + M.s) / 2;
           for (const sc of loops) {
-            if (sc + hLoop >= P.s - 250 && sc - hLoop <= M.s + 250) {
+            // Разъезд должен быть впереди P и позади/впереди M так, чтобы оба могли зайти
+            if (sc + hLoop >= P.s - 100 && sc - hLoop <= M.s + 100) {
               const scDist = Math.abs(sc - mid);
               if (scDist < bestScore) {
                 bestScore = scDist;
@@ -704,20 +728,14 @@ function runSimulation() {
             }
           }
           if (chosen !== null) {
-            if (P.plannedLoop === null) {
-              P.plannedLoop = chosen;
-              P.plannedSide = -1;
-            }
-            if (M.plannedLoop === null) {
-              M.plannedLoop = chosen;
-              M.plannedSide = +1;
-            }
+            if (P.plannedLoop === null) P.plannedLoop = chosen;
+            if (M.plannedLoop === null) M.plannedLoop = chosen;
           }
         }
       }
     }
 
-    // 2. Обновление поездов
+    // 2. Обновление каждого поезда
     for (const tr of trains) {
       if (tr.finished) continue;
 
@@ -742,16 +760,17 @@ function runSimulation() {
 
       const tail = tr.s - tr.dir * tr.L;
 
-      // Логика удержания ветки разъезда до полного выхода хвоста
+      // Определение активного разъезда:
+      // Поезд считается использующим разъезд, пока его ГОЛОВА или ХВОСТ внутри зоны [sc-H, sc+H]
       if (tr.activeLoop === null) {
         for (const sc of loops) {
-          if (tr.s >= sc - hLoop && tr.s <= sc + hLoop) {
+          const headInside = tr.s >= sc - hLoop && tr.s <= sc + hLoop;
+          const tailInside = tail >= sc - hLoop && tail <= sc + hLoop;
+          if (headInside || tailInside) {
             tr.activeLoop = sc;
-            if (tr.plannedLoop === sc) {
-              tr.activeSide = tr.plannedSide;
-            } else {
-              tr.activeSide = (tr.dir === 1) ? -1 : +1;
-            }
+            // Встречные всегда на разных ветвях:
+            // dir=+1 -> верхняя (-1), dir=-1 -> нижняя (+1)
+            tr.activeSide = -tr.dir;
             break;
           }
         }
@@ -761,7 +780,6 @@ function runSimulation() {
                             (tr.dir === -1 && tail <= sc - hLoop);
         if (fullyExited) {
           tr.activeLoop = null;
-          tr.activeSide = 0;
         }
       }
 
@@ -775,6 +793,7 @@ function runSimulation() {
       let vTarget = 0;
       let stateLabel = 'В пути';
 
+      // Статические ограничения скорости
       for (const [s1, s2, vKmh] of limits) {
         const vLim = Math.min(vMaxOwn, vKmh / 3.6);
         if (vLim >= tr.v) continue;
@@ -787,59 +806,137 @@ function runSimulation() {
         }
       }
 
+      // Ограничение скорости на разъезде
       if (tr.activeLoop !== null) {
         const sc = tr.activeLoop;
-        const u = tr.dir * (tr.s - sc);
         const loopIdx = loops.indexOf(sc) + 1;
-
         vLimitEff = Math.min(vLimitEff, vSiding);
-
-        let opp = null;
-        for (const o of trains) {
-          if (o.id !== tr.id && !o.finished && t >= o.tStart &&
-              o.dir !== tr.dir && (o.activeLoop === sc || o.plannedLoop === sc)) {
-            opp = o;
-            break;
-          }
-        }
-
+        const u = tr.dir * (tr.s - sc);
         if (u < 0) {
-          if (opp) {
-            const uOpp = opp.dir * (opp.s - sc);
-            if (uOpp < -180) {
-              const dCenter = Math.abs(tr.s - sc);
-              if (dCenter < distTarget) {
-                distTarget = dCenter;
-                vTarget = 0;
-              }
-              stateLabel = `Ожидание встречного (разъезд №${loopIdx})`;
-            } else {
-              stateLabel = `Проезд разъезда №${loopIdx}`;
-            }
-          } else {
-            stateLabel = `Проезд разъезда №${loopIdx}`;
-          }
+          stateLabel = `На разъезде №${loopIdx}`;
         } else {
           stateLabel = `Выход с разъезда №${loopIdx}`;
-          if (u < hLoop - hRamp * 0.5) {
-            vLimitEff = Math.min(vLimitEff, Math.max(vSiding, 45 / 3.6));
-          }
-        }
-      } else if (tr.plannedLoop !== null) {
-        const sc = tr.plannedLoop;
-        const dEntry = tr.dir === 1 ? (sc - hLoop - tr.s) : (tr.s - (sc + hLoop));
-        if (dEntry > -100 && dEntry < 1500) {
-          const vEntry = Math.min(vSiding, 55 / 3.6);
-          const dStop = Math.max(0, dEntry);
-          if (dStop < distTarget) {
-            distTarget = dStop + 50;
-            vTarget = vEntry;
-          }
-          stateLabel = 'Подъезд к разъезду';
         }
       }
 
-      // Безопасная дистанция для попутных
+      // ------------------------------------------------------------
+      // БЛОКИРОВКА ГОРЛОВИН РАЗЪЕЗДОВ (предотвращение столкновения в стрелке)
+      // ------------------------------------------------------------
+      let holdPos = null;
+      let holdReason = '';
+
+      for (const sc of loops) {
+        const leftThroatStart = sc - hLoop;
+        const leftThroatEnd = sc - hLoop + hRamp;
+        const rightThroatStart = sc + hLoop - hRamp;
+        const rightThroatEnd = sc + hLoop;
+
+        const leftHoldOutside = sc - hLoop - 260; // где ждать перед левой стрелкой (dir=+1)
+        const rightHoldOutside = sc + hLoop + 260; // где ждать перед правой стрелкой (dir=-1)
+
+        // Проверяем, занята ли левая горловина кем-то другим (включая его хвост)
+        let leftThroatBlocked = false;
+        let leftBlockerId = null;
+        let rightThroatBlocked = false;
+        let rightBlockerId = null;
+
+        for (const o of trains) {
+          if (o.id === tr.id || o.finished || t < o.tStart) continue;
+          const oTail = o.s - o.dir * o.L;
+          const oMin = Math.min(o.s, oTail);
+          const oMax = Math.max(o.s, oTail);
+
+          const inLeftThroat = oMax > leftThroatStart - 60 && oMin < leftThroatEnd + 60;
+          const exitingLeftNotCleared = (o.dir === -1 && o.activeLoop === sc && oTail > leftThroatStart - 200);
+          if (inLeftThroat || exitingLeftNotCleared) {
+            leftThroatBlocked = true;
+            leftBlockerId = o.id;
+          }
+
+          const inRightThroat = oMax > rightThroatStart - 60 && oMin < rightThroatEnd + 60;
+          const exitingRightNotCleared = (o.dir === 1 && o.activeLoop === sc && oTail < rightThroatEnd + 200);
+          if (inRightThroat || exitingRightNotCleared) {
+            rightThroatBlocked = true;
+            rightBlockerId = o.id;
+          }
+        }
+
+        // Случай A: поезд едет ВПРАВО (dir=+1) и собирается войти в разъезд слева
+        if (tr.dir === 1 && tr.s < leftThroatStart + 50 && leftThroatBlocked) {
+          if (tr.s < leftHoldOutside) {
+            if (holdPos === null || leftHoldOutside < holdPos) {
+              holdPos = leftHoldOutside;
+              holdReason = `Ожидание освобождения горловины (поезд №${leftBlockerId})`;
+            }
+          }
+        }
+
+        // Случай B: поезд едет ВЛЕВО (dir=-1) и собирается войти в разъезд справа
+        if (tr.dir === -1 && tr.s > rightThroatStart - 50 && rightThroatBlocked) {
+          if (tr.s > rightHoldOutside) {
+            if (holdPos === null || rightHoldOutside > holdPos) {
+              holdPos = rightHoldOutside;
+              holdReason = `Ожидание освобождения горловины (поезд №${rightBlockerId})`;
+            }
+          }
+        }
+
+        // Случай C: поезд выходит из разъезда ВЛЕВО (dir=-1), но кто-то входит слева (dir=+1)
+        if (tr.dir === -1 && tr.activeLoop === sc) {
+          let enteringFromLeft = null;
+          for (const o of trains) {
+            if (o.id === tr.id || o.finished || t < o.tStart) continue;
+            if (o.dir === 1) {
+              const oTail = o.s - o.L;
+              if (oTail < leftThroatEnd + 80 && o.s > leftThroatStart - 200) {
+                enteringFromLeft = o;
+                break;
+              }
+            }
+          }
+          if (enteringFromLeft && tr.s > sc - hLoop + hRamp + 120) {
+            const holdInside = sc - hLoop + hRamp + 150;
+            if (holdPos === null || holdInside > holdPos) {
+              holdPos = holdInside;
+              holdReason = `Пропуск входящего поезда №${enteringFromLeft.id}`;
+            }
+          }
+        }
+
+        // Случай D: поезд выходит из разъезда ВПРАВО (dir=+1), но кто-то входит справа (dir=-1)
+        if (tr.dir === 1 && tr.activeLoop === sc) {
+          let enteringFromRight = null;
+          for (const o of trains) {
+            if (o.id === tr.id || o.finished || t < o.tStart) continue;
+            if (o.dir === -1) {
+              const oTail = o.s + o.L;
+              if (oTail > rightThroatStart - 80 && o.s < rightThroatEnd + 200) {
+                enteringFromRight = o;
+                break;
+              }
+            }
+          }
+          if (enteringFromRight && tr.s < sc + hLoop - hRamp - 120) {
+            const holdInside = sc + hLoop - hRamp - 150;
+            if (holdPos === null || holdInside < holdPos) {
+              holdPos = holdInside;
+              holdReason = `Пропуск входящего поезда №${enteringFromRight.id}`;
+            }
+          }
+        }
+      }
+
+      if (holdPos !== null) {
+        let dHold = tr.dir === 1 ? (holdPos - tr.s) : (tr.s - holdPos);
+        if (dHold < 0) dHold = 0;
+        if (dHold < distTarget) {
+          distTarget = dHold;
+          vTarget = 0;
+          stateLabel = holdReason;
+        }
+      }
+
+      // Ограничение дистанции до попутных поездов (в том числе того же направления)
       for (const o of trains) {
         if (o.id === tr.id || o.finished || o.dir !== tr.dir) continue;
         if (t < o.tStart) continue;
@@ -858,18 +955,31 @@ function runSimulation() {
         }
       }
 
-      // Защита от встречного столкновения, если разъезд не назначен
+      // Защита от лобового столкновения с встречным на перегоне (если разъезд ещё не выбран/занят)
       for (const o of trains) {
         if (o.id === tr.id || o.finished || o.dir === tr.dir) continue;
         if (t < o.tStart) continue;
+
+        // Если оба в одном разъезде на разных ветках — можно проезжать
+        const sameLoopDifferentSide = tr.activeLoop !== null && o.activeLoop === tr.activeLoop &&
+                                      tr.activeSide !== o.activeSide;
+        if (sameLoopDifferentSide) continue;
+
+        // Проверяем сближение голов
         const gap = tr.dir === 1 ? (o.s - tr.s) : (tr.s - o.s);
-        if (gap > 0 && gap < minDist * 1.5) {
+        const requiredGap = Math.max(minDist, 400);
+        if (gap > 0 && gap < requiredGap + 500) {
           vLimitEff = 0;
-          distTarget = Math.max(0, gap - minDist);
-          vTarget = 0;
+          const stopDist = Math.max(0, gap - requiredGap);
+          if (stopDist < distTarget) {
+            distTarget = stopDist;
+            vTarget = 0;
+            stateLabel = `Стоп: встречный поезд №${o.id}`;
+          }
         }
       }
 
+      // Расчёт тормозной границы и ускорения
       const margin = 60;
       const vBrakeBound = Math.sqrt(Math.max(0, vTarget * vTarget + 2 * Math.abs(tr.aBrake) * Math.max(0, distTarget - margin)));
       const vDesired = Math.min(vLimitEff, vBrakeBound);
@@ -920,7 +1030,10 @@ function getTrainsAt(time) {
       s: a.s + (b.s - a.s) * frac,
       tail: a.tail + (b.tail - a.tail) * frac,
       v: a.v + (b.v - a.v) * frac,
-      vKmh: a.vKmh + (b.vKmh - a.vKmh) * frac
+      vKmh: a.vKmh + (b.vKmh - a.vKmh) * frac,
+      // Если в одном из кадров поезд в разъезде, сохраняем разъезд для плавного изгиба
+      activeLoop: a.activeLoop !== null ? a.activeLoop : b.activeLoop,
+      activeSide: a.activeLoop !== null ? a.activeSide : b.activeSide
     };
   });
 }
@@ -945,7 +1058,7 @@ function drawTrack() {
   const mapX = s => marginL + (s / sMax) * usableW;
   const yCenter = h * 0.50;
   const dyBranch = 54;
-  const hRamp = Math.min(650, hLoop * 0.35);
+  const hRamp = Math.min(900, hLoop * 0.40);
 
   for (const [s1, s2, v] of limits) {
     const x1 = mapX(s1), x2 = mapX(s2);
