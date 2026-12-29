@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Интеллектуальный диспетчер — Индивидуальные поезда и разъезды</title>
+<title>Интеллектуальный диспетчер — Разъезды и индивидуальные поезда</title>
 <style>
   :root {
     --bg: #f1f5f9;
@@ -24,29 +24,25 @@
     min-height: 100vh;
   }
   .sidebar {
-    width: 360px;
-    min-width: 360px;
+    width: 290px;
+    min-width: 290px;
     background: var(--card);
     border-right: 1px solid var(--border);
-    padding: 16px;
+    padding: 14px;
     position: sticky;
     top: 0;
     height: 100vh;
     overflow-y: auto;
   }
-  .brand { font-weight: 800; font-size: 16px; margin-bottom: 2px; }
-  .brand-sub { font-size: 11px; color: var(--muted); margin-bottom: 14px; }
-
+  .brand { font-weight: 800; font-size: 15px; margin-bottom: 2px; }
+  .brand-sub { font-size: 11px; color: var(--muted); margin-bottom: 12px; }
   .section-title {
-    font-size: 12px;
+    font-size: 11px;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.04em;
     color: var(--muted);
-    margin: 16px 0 8px 0;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
+    margin: 14px 0 6px 0;
   }
   .field { margin-bottom: 8px; }
   .field label {
@@ -65,35 +61,10 @@
     background: #f8fafc;
     color: var(--text);
   }
-  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 
-  .train-card {
-    background: #f8fafc;
-    border: 1px solid var(--border);
-    border-left: 5px solid var(--train-color, #111827);
-    border-radius: 8px;
-    padding: 10px;
-    margin-bottom: 10px;
-  }
-  .train-card-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 6px;
-    font-weight: 700;
-    font-size: 13px;
-  }
-  .btn-del {
-    background: transparent;
-    border: none;
-    color: #ef4444;
-    cursor: pointer;
-    font-size: 12px;
-    font-weight: 600;
-  }
   button {
-    padding: 8px 12px;
+    padding: 7px 12px;
     border-radius: 6px;
     border: 1px solid var(--border);
     background: #fff;
@@ -103,19 +74,18 @@
     cursor: pointer;
   }
   button.primary { background: var(--dark); color: #fff; border-color: var(--dark); }
-  button.full { width: 100%; }
   button:hover { opacity: 0.9; }
 
   .main {
     flex: 1;
-    padding: 18px 22px;
-    max-width: 1500px;
+    padding: 16px 20px;
+    max-width: 1550px;
   }
   .top-bar {
     background: var(--card);
     border: 1px solid var(--border);
     border-radius: 12px;
-    padding: 12px 16px;
+    padding: 12px 14px;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -138,17 +108,64 @@
   .card-title {
     font-size: 14px;
     font-weight: 700;
-    margin: 0 0 6px 0;
+    margin: 0 0 8px 0;
     display: flex;
     justify-content: space-between;
     align-items: center;
   }
   .hint { font-size: 11px; color: var(--muted); font-weight: 400; }
-  #track_canvas { width: 100%; display: block; border-radius: 8px; background: #ffffff; }
+
+  /* Сетка карточек настройки поездов */
+  .trains-editor {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+    gap: 12px;
+  }
+  .train-card {
+    background: #f8fafc;
+    border: 1px solid var(--border);
+    border-top: 4px solid var(--train-color, #111827);
+    border-radius: 10px;
+    padding: 10px 12px;
+  }
+  .train-card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+    font-weight: 700;
+    font-size: 13px;
+  }
+  .btn-del {
+    background: transparent;
+    border: none;
+    color: #ef4444;
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 2px 6px;
+  }
+  .train-card .grid-3 {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 6px;
+  }
+  .train-card .grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+
+  #track_canvas {
+    width: 100%;
+    display: block;
+    border-radius: 8px;
+    background: #ffffff;
+  }
 
   .train-strip {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
     gap: 10px;
     margin-bottom: 14px;
   }
@@ -182,6 +199,8 @@
 
   @media (max-width: 980px) {
     .charts-grid { grid-template-columns: 1fr; }
+    body { flex-direction: column; }
+    .sidebar { width: 100%; height: auto; position: static; }
   }
 </style>
 </head>
@@ -189,7 +208,7 @@
 
 <div class="sidebar">
   <div class="brand">Интеллектуальный диспетчер</div>
-  <div class="brand-sub">Индивидуальные поезда · Однопутка · Красные разъезды</div>
+  <div class="brand-sub">Однопутка · Разъезды · Индивидуальные поезда</div>
 
   <div class="section-title">Участок и разъезды</div>
   <div class="grid-2">
@@ -206,16 +225,16 @@
     <label>Разъезды (координаты через запятую, м)</label>
     <input type="text" id="g_loops" value="7500, 15000, 22500">
   </div>
-  <div class="field">
-    <label>Полудлина разъезда / красного блока (м)</label>
-    <input type="number" id="g_hloop" value="2200" step="100" min="800">
+  <div class="grid-2">
+    <div class="field">
+      <label>Полудлина разъезда (м)</label>
+      <input type="number" id="g_hloop" value="2200" step="100" min="800">
+    </div>
+    <div class="field">
+      <label>Скорость на разъезде (км/ч)</label>
+      <input type="number" id="g_vsiding" value="35" step="5" min="10" max="60">
+    </div>
   </div>
-
-  <div class="section-title">
-    <span>Поезда (индивидуально)</span>
-    <button id="btn_add_train" style="padding:3px 8px;">+ Добавить</button>
-  </div>
-  <div id="trains_ui"></div>
 
   <div class="section-title">Ограничения скорости на перегоне</div>
   <div class="field">
@@ -223,7 +242,7 @@
     <input type="text" id="g_limits" value="0,5000,80; 5000,8000,40; 8000,18000,80; 18000,22000,60; 22000,30000,80">
   </div>
 
-  <button id="btn_recalc" class="primary full" style="margin-top:10px;">Пересчитать сценарий</button>
+  <button id="btn_recalc" class="primary" style="width:100%;margin-top:10px;">Пересчитать сценарий</button>
 </div>
 
 <div class="main">
@@ -249,12 +268,21 @@
     <button id="btn_reset">⟲ Сброс</button>
   </div>
 
+  <!-- ПАНЕЛЬ ИНДИВИДУАЛЬНЫХ ПАРАМЕТРОВ ПОЕЗДОВ -->
+  <div class="card">
+    <div class="card-title">
+      <span>Параметры поездов (индивидуальные настройки)</span>
+      <button id="btn_add_train" class="primary">+ Добавить поезд</button>
+    </div>
+    <div class="trains-editor" id="trains_editor"></div>
+  </div>
+
   <div class="card">
     <div class="card-title">
       <span>Схема однопутного участка и разъездов</span>
-      <span class="hint">Чёрные блоки — поезда · Красные зоны — разъезды, куда заходят встречные для объезда</span>
+      <span class="hint">Чёрные блоки — поезда (цвет не меняется) · Красные зоны — разъезды для объезда встречных</span>
     </div>
-    <canvas id="track_canvas" height="380"></canvas>
+    <canvas id="track_canvas" height="390"></canvas>
   </div>
 
   <div class="train-strip" id="train_strip"></div>
@@ -280,19 +308,15 @@
 </div>
 
 <script>
-// Базовые параметры
-const DT = 0.5;
-const A_STOP_HOLD = 0; // остановка на разъезде
-
-// Палитра для графиков/индикаторов (сами поезда на схеме всегда чёрные)
+const DT = 0.25; // шаг симуляции, сек (плавнее)
 const CHART_COLORS = ['#2563eb', '#d97706', '#059669', '#7c3aed', '#db2777', '#0891b2', '#4b5563'];
 
-// Глобальное состояние
 let appState = {
   sMax: 30000,
   minDist: 800,
   loops: [7500, 15000, 22500],
   hLoop: 2200,
+  vSidingKmh: 35,
   limits: [],
   trains: []
 };
@@ -302,28 +326,15 @@ let tCur = 0;
 let playing = false;
 let lastTick = 0;
 
-// Инициализация по умолчанию: 3 поезда с разными параметрами
+// Начальные поезда (встречные)
 function initDefaultTrains() {
   appState.trains = [
-    {
-      id: 1, name: 'Пассажирский А',
-      sFrom: 0, sTo: 30000, tStart: 0,
-      L: 900, aAcc: 0.05, aBrake: -0.15, vMax: 85
-    },
-    {
-      id: 2, name: 'Грузовой Б',
-      sFrom: 30000, sTo: 0, tStart: 60,
-      L: 1400, aAcc: 0.025, aBrake: -0.08, vMax: 60
-    },
-    {
-      id: 3, name: 'Пригородный В',
-      sFrom: 0, sTo: 30000, tStart: 180,
-      L: 700, aAcc: 0.06, aBrake: -0.18, vMax: 80
-    }
+    { id: 1, name: 'Пассажирский А', sFrom: 0, sTo: 30000, tStart: 0, L: 900, aAcc: 0.05, aBrake: -0.15, vMax: 85 },
+    { id: 2, name: 'Грузовой Б', sFrom: 30000, sTo: 0, tStart: 30, L: 1400, aAcc: 0.025, aBrake: -0.08, vMax: 60 },
+    { id: 3, name: 'Пригородный В', sFrom: 0, sTo: 30000, tStart: 180, L: 700, aAcc: 0.06, aBrake: -0.18, vMax: 80 }
   ];
 }
 
-// Парсинг ограничений
 function parseLimits(str) {
   const res = [];
   str.split(';').forEach(part => {
@@ -332,11 +343,12 @@ function parseLimits(str) {
       res.push([nums[0], nums[1], nums[2]]);
     }
   });
-  return res.sort((a, b) => a[0] - b[0]);
+  return res.length ? res.sort((a, b) => a[0] - b[0]) : [[0, appState.sMax, 80]];
 }
 
 function parseLoops(str) {
-  return str.split(',').map(x => parseFloat(x.trim())).filter(n => !isNaN(n)).sort((a, b) => a - b);
+  const arr = str.split(',').map(x => parseFloat(x.trim())).filter(n => !isNaN(n) && n > 0);
+  return arr.length ? arr.sort((a, b) => a - b) : [7500, 15000, 22500];
 }
 
 function readGlobalParams() {
@@ -344,22 +356,24 @@ function readGlobalParams() {
   appState.minDist = +document.getElementById('g_mindist').value || 800;
   appState.loops = parseLoops(document.getElementById('g_loops').value);
   appState.hLoop = +document.getElementById('g_hloop').value || 2200;
+  appState.vSidingKmh = +document.getElementById('g_vsiding').value || 35;
   appState.limits = parseLimits(document.getElementById('g_limits').value);
 }
 
-// Отрисовка карточек поездов в сайдбаре
-function renderTrainsUI() {
-  const cont = document.getElementById('trains_ui');
+// Отрисовка редактора поездов в главной панели
+function renderTrainsEditor() {
+  const cont = document.getElementById('trains_editor');
   cont.innerHTML = '';
   appState.trains.forEach((tr, idx) => {
     const col = CHART_COLORS[idx % CHART_COLORS.length];
     const card = document.createElement('div');
     card.className = 'train-card';
     card.style.setProperty('--train-color', col);
+
     card.innerHTML = `
       <div class="train-card-header">
         <span>Поезд №${tr.id}: ${tr.name}</span>
-        <button class="btn-del" data-id="${tr.id}">✕</button>
+        <button class="btn-del" data-id="${tr.id}">Удалить</button>
       </div>
       <div class="field">
         <label>Название</label>
@@ -368,35 +382,35 @@ function renderTrainsUI() {
       <div class="grid-3">
         <div class="field">
           <label>Откуда (м)</label>
-          <input type="number" data-id="${tr.id}" data-key="sFrom" value="${tr.sFrom}" step="1000">
+          <input type="number" data-id="${tr.id}" data-key="sFrom" value="${tr.sFrom}" step="500">
         </div>
         <div class="field">
           <label>Куда (м)</label>
-          <input type="number" data-id="${tr.id}" data-key="sTo" value="${tr.sTo}" step="1000">
+          <input type="number" data-id="${tr.id}" data-key="sTo" value="${tr.sTo}" step="500">
         </div>
         <div class="field">
           <label>Старт (с)</label>
-          <input type="number" data-id="${tr.id}" data-key="tStart" value="${tr.tStart}" step="30">
-        </div>
-      </div>
-      <div class="grid-3">
-        <div class="field">
-          <label>Длина (м)</label>
-          <input type="number" data-id="${tr.id}" data-key="L" value="${tr.L}" step="100">
-        </div>
-        <div class="field">
-          <label>V макс (км/ч)</label>
-          <input type="number" data-id="${tr.id}" data-key="vMax" value="${tr.vMax}" step="5">
-        </div>
-        <div class="field">
-          <label>Уск. (м/с²)</label>
-          <input type="number" data-id="${tr.id}" data-key="aAcc" value="${tr.aAcc}" step="0.005">
+          <input type="number" data-id="${tr.id}" data-key="tStart" value="${tr.tStart}" step="10">
         </div>
       </div>
       <div class="grid-2">
         <div class="field">
-          <label>Торм. (м/с²)</label>
-          <input type="number" data-id="${tr.id}" data-key="aBrake" value="${tr.aBrake}" step="0.01">
+          <label>Длина (м)</label>
+          <input type="number" data-id="${tr.id}" data-key="L" value="${tr.L}" step="100" min="100">
+        </div>
+        <div class="field">
+          <label>V макс (км/ч)</label>
+          <input type="number" data-id="${tr.id}" data-key="vMax" value="${tr.vMax}" step="5" min="10">
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="field">
+          <label>Ускорение (м/с²)</label>
+          <input type="number" data-id="${tr.id}" data-key="aAcc" value="${tr.aAcc}" step="0.005" min="0.005">
+        </div>
+        <div class="field">
+          <label>Торможение (м/с²)</label>
+          <input type="number" data-id="${tr.id}" data-key="aBrake" value="${tr.aBrake}" step="0.01" max="-0.01">
         </div>
       </div>
     `;
@@ -413,17 +427,18 @@ function renderTrainsUI() {
       recalculate();
     });
   });
+
   cont.querySelectorAll('.btn-del').forEach(btn => {
     btn.addEventListener('click', () => {
       const id = +btn.dataset.id;
+      if (appState.trains.length <= 1) return;
       appState.trains = appState.trains.filter(t => t.id !== id);
-      renderTrainsUI();
+      renderTrainsEditor();
       recalculate();
     });
   });
 }
 
-// Добавление нового поезда
 document.getElementById('btn_add_train').addEventListener('click', () => {
   const nextId = appState.trains.reduce((m, t) => Math.max(m, t.id), 0) + 1;
   appState.trains.push({
@@ -431,22 +446,22 @@ document.getElementById('btn_add_train').addEventListener('click', () => {
     name: 'Поезд ' + nextId,
     sFrom: (nextId % 2 === 0) ? appState.sMax : 0,
     sTo: (nextId % 2 === 0) ? 0 : appState.sMax,
-    tStart: (nextId - 1) * 120,
+    tStart: (nextId - 1) * 90,
     L: 900,
     aAcc: 0.04,
-    aBrake: -0.1,
+    aBrake: -0.12,
     vMax: 80
   });
-  renderTrainsUI();
+  renderTrainsEditor();
   recalculate();
 });
 
-// Функции физики
+// Физика
 function getLimitAt(s, limits) {
   for (const [s1, s2, v] of limits) {
     if (s >= s1 && s < s2) return v / 3.6;
   }
-  return 100 / 3.6;
+  return 80 / 3.6;
 }
 
 function brakingDist(vCur, vTgt, aBr) {
@@ -454,24 +469,20 @@ function brakingDist(vCur, vTgt, aBr) {
   return (vCur * vCur - vTgt * vTgt) / (2 * Math.abs(aBr));
 }
 
-// Плавное боковое смещение на разъезде: u = dir * (s - sc)
-function calcYOff(u, hLoop, hRamp) {
-  if (u <= -hLoop || u >= hLoop) return 0;
-  if (u < -hLoop + hRamp) {
-    const t = (u + hLoop) / hRamp;
-    return 0.5 * (1 - Math.cos(Math.PI * t));
-  }
-  if (u > hLoop - hRamp) {
-    const t = (hLoop - u) / hRamp;
-    return 0.5 * (1 - Math.cos(Math.PI * t));
-  }
-  return 1;
+// Плавный профиль ветки разъезда: 0 на концах, 1 на полке
+function profile(u, H, R) {
+  const au = Math.abs(u);
+  if (au >= H) return 0;
+  if (au <= H - R) return 1;
+  const t = (H - au) / R;
+  return 0.5 * (1 - Math.cos(Math.PI * t));
 }
 
 // Симуляция
 function runSimulation() {
-  const { sMax, minDist, loops, hLoop, limits } = appState;
-  const hRamp = Math.min(450, hLoop * 0.25);
+  const { sMax, minDist, loops, hLoop, vSidingKmh, limits } = appState;
+  const vSiding = vSidingKmh / 3.6;
+  const hRamp = Math.min(650, hLoop * 0.35);
 
   const trains = appState.trains.map((t, idx) => {
     const dir = t.sTo >= t.sFrom ? 1 : -1;
@@ -481,23 +492,22 @@ function runSimulation() {
       s: t.sFrom,
       v: 0,
       finished: false,
-      targetLoop: null,
-      side: 0,
-      yOff: 0,
+      started: false,
+      plannedLoop: null,
+      plannedSide: 0,
+      activeLoop: null,
+      activeSide: 0,
       stateText: 'Ожидание',
-      chartColor: CHART_COLORS[idx % CHART_COLORS.length],
-      holdWait: 0
+      chartColor: CHART_COLORS[idx % CHART_COLORS.length]
     };
   });
 
-  const minStart = trains.length ? Math.min(...trains.map(t => t.tStart)) : 0;
   const maxStart = trains.length ? Math.max(...trains.map(t => t.tStart)) : 0;
-  const maxSimTime = Math.max(3600, maxStart + 5000);
+  const maxSimTime = Math.max(4000, maxStart + 6000);
 
   const frames = [];
-  const trackLen = Math.abs(sMax) || 30000;
   let t = 0;
-  let frameCount = 0;
+  let stepCount = 0;
 
   const capture = () => {
     frames.push(trains.map(tr => ({
@@ -509,11 +519,12 @@ function runSimulation() {
       tail: tr.s - tr.dir * tr.L,
       v: tr.v,
       vKmh: tr.v * 3.6,
-      yOff: tr.yOff,
       finished: tr.finished,
       started: t >= tr.tStart,
       stateText: tr.stateText,
-      chartColor: tr.chartColor
+      chartColor: tr.chartColor,
+      activeLoop: tr.activeLoop,
+      activeSide: tr.activeSide
     })));
   };
   capture();
@@ -521,10 +532,10 @@ function runSimulation() {
   while (t <= maxSimTime) {
     let activeCount = 0;
 
-    // 1. Назначение разъездов встречным парам
+    // 1. Планирование разъездов для встречных пар
     for (const tr of trains) {
-      tr.targetLoop = null;
-      tr.side = 0;
+      tr.plannedLoop = null;
+      tr.plannedSide = 0;
     }
 
     for (let i = 0; i < trains.length; i++) {
@@ -534,33 +545,35 @@ function runSimulation() {
         if (t < A.tStart || t < B.tStart) continue;
         if (A.dir === B.dir) continue;
 
-        const P = A.dir === 1 ? A : B; // вправо
-        const M = A.dir === -1 ? A : B; // влево
+        const P = A.dir === 1 ? A : B;
+        const M = A.dir === -1 ? A : B;
 
-        // Уже разъехались?
-        if (P.s > M.s - 150) continue;
+        // Ещё не разъехались
+        if (P.s >= M.s - 150) continue;
 
         const dist = M.s - P.s;
-        if (dist < 14000) {
-          // Ищем разъезд между ними
+        if (dist < 13000) {
           let chosen = null;
-          let bestDistMid = Infinity;
+          let bestScore = Infinity;
           const mid = (P.s + M.s) / 2;
           for (const sc of loops) {
-            // Разъезд должен быть впереди P и позади M, с запасом
-            if (sc + hLoop >= P.s - 100 && sc - hLoop <= M.s + 300) {
-              const dm = Math.abs(sc - mid);
-              if (dm < bestDistMid) {
-                bestDistMid = dm;
+            if (sc + hLoop >= P.s - 200 && sc - hLoop <= M.s + 200) {
+              const scDist = Math.abs(sc - mid);
+              if (scDist < bestScore) {
+                bestScore = scDist;
                 chosen = sc;
               }
             }
           }
           if (chosen !== null) {
-            P.targetLoop = chosen;
-            P.side = +1; // верхний красный блок
-            M.targetLoop = chosen;
-            M.side = -1; // нижний красный блок
+            if (P.plannedLoop === null) {
+              P.plannedLoop = chosen;
+              P.plannedSide = -1; // верхняя ветка
+            }
+            if (M.plannedLoop === null) {
+              M.plannedLoop = chosen;
+              M.plannedSide = +1; // нижняя ветка
+            }
           }
         }
       }
@@ -569,10 +582,10 @@ function runSimulation() {
     // 2. Обновление каждого поезда
     for (const tr of trains) {
       if (tr.finished) continue;
+
       if (t < tr.tStart) {
         tr.v = 0;
         tr.s = tr.sFrom;
-        tr.yOff = 0;
         tr.stateText = 'Ожидает старта';
         activeCount++;
         continue;
@@ -583,24 +596,50 @@ function runSimulation() {
         tr.finished = true;
         tr.s = tr.sTo;
         tr.v = 0;
-        tr.yOff = 0;
+        tr.activeLoop = null;
         tr.stateText = 'Прибыл';
         continue;
       }
       activeCount++;
 
       const tail = tr.s - tr.dir * tr.L;
+
+      // Определяем, находится ли поезд в зоне разъезда
+      // Фиксируем activeLoop, пока головы/хвост в пределах [sc-H, sc+H]
+      if (tr.activeLoop === null) {
+        for (const sc of loops) {
+          if (tr.s >= sc - hLoop && tr.s <= sc + hLoop) {
+            tr.activeLoop = sc;
+            if (tr.plannedLoop === sc) {
+              tr.activeSide = tr.plannedSide;
+            } else {
+              tr.activeSide = (tr.dir === 1) ? -1 : +1;
+            }
+            break;
+          }
+        }
+      } else {
+        // Проверяем, не вышел ли весь состав из разъезда
+        const sc = tr.activeLoop;
+        const fullyExited = (tr.dir === 1 && tail >= sc + hLoop) ||
+                            (tr.dir === -1 && tail <= sc - hLoop);
+        if (fullyExited) {
+          tr.activeLoop = null;
+          tr.activeSide = 0;
+        }
+      }
+
       const vMaxOwn = tr.vMax / 3.6;
       const vLimHead = Math.min(vMaxOwn, getLimitAt(tr.s, limits));
-      const tailOn = (tr.dir === 1 && tail >= tr.sFrom) || (tr.dir === -1 && tail <= tr.sFrom);
-      const vLimTail = tailOn ? Math.min(vMaxOwn, getLimitAt(tail, limits)) : 999;
+      const tailOnTrack = (tr.dir === 1 && tail >= tr.sFrom) || (tr.dir === -1 && tail <= tr.sFrom);
+      const vLimTail = tailOnTrack ? Math.min(vMaxOwn, getLimitAt(tail, limits)) : 999;
       let vLimitEff = Math.min(vLimHead, vLimTail);
 
       let distTarget = tr.dir === 1 ? (tr.sTo - tr.s) : (tr.s - tr.sTo);
       let vTarget = 0;
       let stateLabel = 'В пути';
 
-      // Статические ограничения впереди
+      // Статические ограничения
       for (const [s1, s2, vKmh] of limits) {
         const vLim = Math.min(vMaxOwn, vKmh / 3.6);
         if (vLim >= tr.v) continue;
@@ -614,61 +653,66 @@ function runSimulation() {
       }
 
       // Логика разъезда
-      if (tr.targetLoop !== null) {
-        const sc = tr.targetLoop;
-        const u = tr.dir * (tr.s - sc);
+      if (tr.activeLoop !== null) {
+        const sc = tr.activeLoop;
+        const u = tr.dir * (tr.s - sc); // <0 до центра, 0 в центре, >0 после центра
+        const loopIdx = loops.indexOf(sc) + 1;
 
-        if (u < -hLoop) {
-          // Подъезд к разъезду
-          const dEntry = -u - hLoop;
-          if (dEntry < 1200) {
-            const vEntry = 50 / 3.6;
-            if (dEntry < distTarget) {
-              distTarget = dEntry;
-              vTarget = vEntry;
-            }
-            stateLabel = 'Подъезд к разъезду';
+        vLimitEff = Math.min(vLimitEff, vSiding);
+
+        // Проверяем встречный поезд на этом разъезде
+        let opp = null;
+        for (const o of trains) {
+          if (o.id !== tr.id && !o.finished && t >= o.tStart &&
+              o.dir !== tr.dir &&
+              (o.activeLoop === sc || o.plannedLoop === sc)) {
+            opp = o;
+            break;
           }
-        } else if (u >= -hLoop && u <= hLoop) {
-          // Внутри разъезда на своей ветке
-          const loopIdx = loops.indexOf(sc) + 1;
-          stateLabel = `На разъезде №${loopIdx}`;
-          const vSiding = 30 / 3.6;
-          vLimitEff = Math.min(vLimitEff, vSiding);
+        }
 
-          // Проверяем встречный поезд
-          let opp = null;
-          for (const o of trains) {
-            if (o.id !== tr.id && o.targetLoop === sc && o.dir !== tr.dir && !o.finished && t >= o.tStart) {
-              opp = o;
-              break;
-            }
-          }
-
+        if (u < 0) {
+          // Едем к центру разъезда
           if (opp) {
             const uOpp = opp.dir * (opp.s - sc);
-            // Если встречный еще не проехал центр (uOpp < -100), ждём в центре своего красного блока
-            if (uOpp < -80 && u < 40) {
-              const dCenter = Math.max(0, -u);
+            // Если встречный ещё не доехал до центра (uOpp < -180), стоим/ждём у центра
+            if (uOpp < -180) {
+              const dCenter = Math.abs(tr.s - sc);
               if (dCenter < distTarget) {
                 distTarget = dCenter;
                 vTarget = 0;
               }
               stateLabel = `Ожидание встречного (разъезд №${loopIdx})`;
-              if (dCenter < 25) tr.v = 0;
-            } else if (Math.abs(u) <= 120 && Math.abs(uOpp) <= 200) {
-              // Оба на красных блоках — пропускаем
-              vLimitEff = Math.min(vLimitEff, 18 / 3.6);
+            } else {
+              stateLabel = `Проезд разъезда №${loopIdx}`;
             }
+          } else {
+            stateLabel = `Проезд разъезда №${loopIdx}`;
           }
         } else {
-          // Выход с разъезда
-          stateLabel = 'Выход с разъезда';
-          vLimitEff = Math.min(vLimitEff, 50 / 3.6);
+          // После центра — выезжаем и ускоряемся
+          stateLabel = `Выход с разъезда №${loopIdx}`;
+          // Небольшое ограничение до конца стрелочной горловины
+          if (u < hLoop - hRamp * 0.5) {
+            vLimitEff = Math.min(vLimitEff, Math.max(vSiding, 45 / 3.6));
+          }
+        }
+      } else if (tr.plannedLoop !== null) {
+        // Подъезжаем к разъезду — плавно снижаем скорость до скорости входа
+        const sc = tr.plannedLoop;
+        const dEntry = tr.dir === 1 ? (sc - hLoop - tr.s) : (tr.s - (sc + hLoop));
+        if (dEntry > -100 && dEntry < 1500) {
+          const vEntry = Math.min(vSiding, 55 / 3.6);
+          const dStop = Math.max(0, dEntry);
+          if (dStop < distTarget) {
+            distTarget = dStop + 50;
+            vTarget = vEntry;
+          }
+          stateLabel = 'Подъезд к разъезду';
         }
       }
 
-      // Безопасная дистанция для попутных (одинаковое направление)
+      // Безопасная дистанция для попутных поездов
       for (const o of trains) {
         if (o.id === tr.id || o.finished || o.dir !== tr.dir) continue;
         if (t < o.tStart) continue;
@@ -681,47 +725,42 @@ function runSimulation() {
             const safeD = Math.max(D - minDist, 0);
             if (safeD < distTarget) {
               distTarget = safeD;
-              vTarget = o.v;
+              vTarget = Math.min(vTarget, o.v);
             }
           }
         }
       }
 
-      // Тормозная граница
-      const vBrakeBound = Math.sqrt(Math.max(0, vTarget * vTarget + 2 * Math.abs(tr.aBrake) * Math.max(0, distTarget - 100)));
+      // Расчёт тормозной границы
+      const margin = 60;
+      const vBrakeBound = Math.sqrt(Math.max(0, vTarget * vTarget + 2 * Math.abs(tr.aBrake) * Math.max(0, distTarget - margin)));
       const vDesired = Math.min(vLimitEff, vBrakeBound);
 
       let a = 0;
-      if (tr.v < vDesired - 0.05) a = tr.aAcc;
-      else if (tr.v > vDesired + 0.05) a = tr.aBrake;
+      if (tr.v < vDesired - 0.02) {
+        a = tr.aAcc;
+      } else if (tr.v > vDesired + 0.02) {
+        a = tr.aBrake;
+      }
 
       let vNew = tr.v + a * DT;
       if (vNew > vLimitEff) vNew = vLimitEff;
       if (vNew < 0) vNew = 0;
 
       let ds = tr.dir * (tr.v * DT + 0.5 * a * DT * DT);
-      if (Math.abs(ds) > Math.abs(distTarget) && distTarget < 50) {
+      if (Math.abs(ds) > Math.abs(distTarget) && distTarget < 80) {
         ds = tr.dir * distTarget;
         vNew = 0;
       }
 
       tr.s += ds;
       tr.v = vNew;
-
-      // Боковое смещение на разъезде
-      if (tr.targetLoop !== null) {
-        const u = tr.dir * (tr.s - tr.targetLoop);
-        tr.yOff = calcYOff(u, hLoop, hRamp) * tr.side;
-      } else {
-        tr.yOff = 0;
-      }
-
       tr.stateText = stateLabel;
     }
 
-    if (frameCount % 2 === 0) capture();
+    if (stepCount % 2 === 0) capture(); // кадр каждые 0.5 с
     t += DT;
-    frameCount++;
+    stepCount++;
 
     if (activeCount === 0 && t > maxStart + 10) break;
   }
@@ -730,35 +769,35 @@ function runSimulation() {
   return { trains, frames, maxTime: t, loops, hLoop, sMax, minDist, limits };
 }
 
-// Интерполяция состояния на время t
+// Интерполяция состояния на момент tCur
 function getTrainsAt(time) {
   if (!SIM || !SIM.frames.length) return [];
-  const idx0 = Math.min(SIM.frames.length - 1, Math.max(0, Math.floor(time)));
-  const idx1 = Math.min(SIM.frames.length - 1, idx0 + 1);
-  const frac = Math.max(0, Math.min(1, time - idx0));
-  const f0 = SIM.frames[idx0];
-  const f1 = SIM.frames[idx1];
+  const rawIdx = time / 0.5;
+  const i0 = Math.min(SIM.frames.length - 1, Math.max(0, Math.floor(rawIdx)));
+  const i1 = Math.min(SIM.frames.length - 1, i0 + 1);
+  const frac = Math.max(0, Math.min(1, rawIdx - i0));
+  const f0 = SIM.frames[i0];
+  const f1 = SIM.frames[i1];
 
-  return f0.map((a, i) => {
-    const b = f1[i];
+  return f0.map((a, idx) => {
+    const b = f1[idx] || a;
     return {
       ...a,
       s: a.s + (b.s - a.s) * frac,
       tail: a.tail + (b.tail - a.tail) * frac,
       v: a.v + (b.v - a.v) * frac,
-      vKmh: a.vKmh + (b.vKmh - a.vKmh) * frac,
-      yOff: a.yOff + (b.yOff - a.yOff) * frac
+      vKmh: a.vKmh + (b.vKmh - a.vKmh) * frac
     };
   });
 }
 
-// Отрисовка схемы пути
+// Отрисовка схемы
 function drawTrack() {
   const canvas = document.getElementById('track_canvas');
   const ctx = canvas.getContext('2d');
   const dpr = window.devicePixelRatio || 1;
   const w = canvas.clientWidth;
-  const h = 380;
+  const h = 390;
   canvas.width = w * dpr;
   canvas.height = h * dpr;
   ctx.scale(dpr, dpr);
@@ -768,13 +807,14 @@ function drawTrack() {
 
   if (!SIM) return;
   const { sMax, loops, hLoop, limits } = SIM;
-  const marginL = 50, marginR = 50;
+  const marginL = 45, marginR = 45;
   const usableW = w - marginL - marginR;
   const mapX = s => marginL + (s / sMax) * usableW;
-  const yCenter = h * 0.5;
-  const dyBranch = 48;
+  const yCenter = h * 0.50;
+  const dyBranch = 54;
+  const hRamp = Math.min(650, hLoop * 0.35);
 
-  // Ограничения скорости сверху
+  // Полоса ограничений сверху
   for (const [s1, s2, v] of limits) {
     const x1 = mapX(s1), x2 = mapX(s2);
     ctx.fillStyle = v < 80 ? 'rgba(239,68,68,0.08)' : 'rgba(59,130,246,0.05)';
@@ -787,7 +827,7 @@ function drawTrack() {
     ctx.fillText(v + ' км/ч', (x1 + x2) / 2, 26);
   }
 
-  // Главный путь
+  // Главный путь до/между разъездами
   ctx.strokeStyle = '#111827';
   ctx.lineWidth = 3;
   ctx.beginPath();
@@ -795,84 +835,82 @@ function drawTrack() {
   ctx.lineTo(mapX(sMax), yCenter);
   ctx.stroke();
 
-  // Разъезды (петли) и красные блоки
+  // Разъезды: две плавные ветки и красные блоки
   loops.forEach((sc, li) => {
-    const xL = mapX(Math.max(0, sc - hLoop));
-    const xR = mapX(Math.min(sMax, sc + hLoop));
+    const xStart = Math.max(0, sc - hLoop);
+    const xEnd = Math.min(sMax, sc + hLoop);
 
-    // Очищаем внутренность петли
+    // Закрашиваем центр белым, чтобы убрать прямую линию внутри петли (как на рисунке)
     ctx.fillStyle = '#ffffff';
-    ctx.fillRect(xL + 2, yCenter - dyBranch - 18, xR - xL - 4, (dyBranch + 18) * 2);
+    ctx.fillRect(mapX(xStart) + 1, yCenter - dyBranch - 20, mapX(xEnd) - mapX(xStart) - 2, (dyBranch + 20) * 2);
 
-    // Верхняя ветка
-    ctx.strokeStyle = '#111827';
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.moveTo(xL, yCenter);
-    ctx.bezierCurveTo(xL + 18, yCenter, xL + 18, yCenter - dyBranch, xL + 42, yCenter - dyBranch);
-    ctx.lineTo(xR - 42, yCenter - dyBranch);
-    ctx.bezierCurveTo(xR - 18, yCenter - dyBranch, xR - 18, yCenter, xR, yCenter);
-    ctx.stroke();
+    // Рисуем верхнюю (-1) и нижнюю (+1) ветки по тому же profile(), что и поезда
+    for (const side of [-1, +1]) {
+      ctx.strokeStyle = '#111827';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      const steps = 80;
+      for (let k = 0; k <= steps; k++) {
+        const sPos = xStart + (xEnd - xStart) * (k / steps);
+        const p = profile(sPos - sc, hLoop, hRamp);
+        const x = mapX(sPos);
+        const y = yCenter + side * p * dyBranch;
+        if (k === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
 
-    // Нижняя ветка
-    ctx.beginPath();
-    ctx.moveTo(xL, yCenter);
-    ctx.bezierCurveTo(xL + 18, yCenter, xL + 18, yCenter + dyBranch, xL + 42, yCenter + dyBranch);
-    ctx.lineTo(xR - 42, yCenter + dyBranch);
-    ctx.bezierCurveTo(xR - 18, yCenter + dyBranch, xR - 18, yCenter, xR, yCenter);
-    ctx.stroke();
-
-    // Красные блоки
-    const redLenM = hLoop * 1.1;
-    const xRed1 = mapX(Math.max(0, sc - redLenM / 2));
-    const xRed2 = mapX(Math.min(sMax, sc + redLenM / 2));
-    const redW = Math.max(30, xRed2 - xRed1);
-    const redH = 22;
+    // Красные блоки на полке каждой ветки
+    const redHalf = hLoop * 0.44;
+    const xR1 = mapX(Math.max(0, sc - redHalf));
+    const xR2 = mapX(Math.min(sMax, sc + redHalf));
+    const redW = Math.max(24, xR2 - xR1);
+    const redH = 20;
 
     ctx.fillStyle = '#ef4444';
-    ctx.fillRect(xRed1, yCenter - dyBranch - redH / 2, redW, redH);
-    ctx.fillRect(xRed1, yCenter + dyBranch - redH / 2, redW, redH);
+    ctx.fillRect(xR1, yCenter - dyBranch - redH / 2, redW, redH);
+    ctx.fillRect(xR1, yCenter + dyBranch - redH / 2, redW, redH);
 
+    // Подпись
     ctx.fillStyle = '#64748b';
     ctx.font = '600 11px system-ui, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(`Разъезд №${li + 1} (${(sc / 1000).toFixed(1)} км)`, (xL + xR) / 2, yCenter + dyBranch + 34);
+    ctx.fillText(`Разъезд №${li + 1} (${(sc / 1000).toFixed(1)} км)`, (mapX(xStart) + mapX(xEnd)) / 2, yCenter + dyBranch + 38);
   });
 
-  // Подписи концов
+  // Края участка
   ctx.fillStyle = '#94a3b8';
   ctx.font = '12px system-ui, sans-serif';
   ctx.textAlign = 'left';
-  ctx.fillText('0 км', mapX(0) - 10, h - 10);
+  ctx.fillText('0 км', mapX(0) - 8, h - 10);
   ctx.textAlign = 'right';
-  ctx.fillText((sMax / 1000).toFixed(0) + ' км', mapX(sMax) + 10, h - 10);
+  ctx.fillText((sMax / 1000).toFixed(0) + ' км', mapX(sMax) + 8, h - 10);
 
-  // Отрисовка поездов
+  // Отрисовка поездов (всегда чёрные)
   const trains = getTrainsAt(tCur);
   const trainThickness = 16;
-  const hRamp = Math.min(450, hLoop * 0.25);
 
   for (const tr of trains) {
-    if (!tr.started) continue; // до старта не рисуем
-    if (tr.finished && tr.s === 0 && tr.dir === -1) continue;
+    if (!tr.started) continue;
 
-    const getY = (sPos) => {
-      if (Math.abs(tr.yOff) > 0.01) {
-        const sc = SIM.loops.reduce((best, cur) =>
-          Math.abs(sPos - cur) < Math.abs(sPos - best) ? cur : best, SIM.loops[0] || 15000);
-        const u = sPos - sc;
-        const sign = tr.yOff >= 0 ? 1 : -1;
-        return yCenter - calcYOff(u, hLoop, hRamp) * sign * dyBranch;
-      }
-      return yCenter;
-    };
-
-    const steps = 24;
+    const steps = 32;
     const pts = [];
     for (let k = 0; k <= steps; k++) {
       const frac = k / steps;
       const sPos = tr.tail + (tr.s - tr.tail) * frac;
-      pts.push({ x: mapX(Math.max(0, Math.min(sMax, sPos))), y: getY(sPos) });
+      const clampedS = Math.max(0, Math.min(sMax, sPos));
+      const x = mapX(clampedS);
+      let y = yCenter;
+
+      // Если поезд использует разъезд, плавно изгибаем его по profile()
+      if (tr.activeLoop !== null) {
+        const sc = tr.activeLoop;
+        const p = profile(sPos - sc, hLoop, hRamp);
+        if (p > 0) {
+          y = yCenter + tr.activeSide * p * dyBranch;
+        }
+      }
+      pts.push({ x, y });
     }
 
     // Чёрный состав
@@ -885,10 +923,10 @@ function drawTrack() {
     ctx.stroke();
 
     // Насечки вагонов
-    ctx.strokeStyle = 'rgba(255,255,255,0.25)';
+    ctx.strokeStyle = 'rgba(255,255,255,0.28)';
     ctx.lineWidth = 1;
-    for (let d = 1; d < 6; d++) {
-      const idx = Math.round((d / 6) * steps);
+    for (let d = 1; d < 7; d++) {
+      const idx = Math.round((d / 7) * steps);
       const p = pts[idx];
       ctx.beginPath();
       ctx.moveTo(p.x, p.y - trainThickness / 2 + 1);
@@ -904,18 +942,18 @@ function drawTrack() {
     ctx.textBaseline = 'middle';
     ctx.fillText(tr.dir === 1 ? '▶' : '◀', headPt.x, headPt.y);
 
-    // Подпись с номером
+    // Подпись
     const midPt = pts[Math.floor(pts.length / 2)];
     ctx.fillStyle = '#0f172a';
     ctx.font = '700 11px system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'bottom';
-    const labelY = midPt.y < yCenter ? midPt.y - 14 : midPt.y + 18;
+    const labelY = midPt.y < yCenter ? midPt.y - 13 : midPt.y + 17;
     ctx.fillText(`№${tr.id} ${tr.vKmh.toFixed(0)} км/ч`, midPt.x, labelY);
   }
 }
 
-// Отрисовка графиков
+// Графики
 function drawChart(canvasId, series, opts) {
   const canvas = document.getElementById(canvasId);
   const ctx = canvas.getContext('2d');
@@ -999,7 +1037,7 @@ function drawCharts() {
   if (!SIM) return;
   const maxTMin = SIM.maxTime / 60;
   const curMin = tCur / 60;
-  const frameIdx = Math.min(SIM.frames.length - 1, Math.max(0, Math.round(tCur)));
+  const frameIdx = Math.min(SIM.frames.length - 1, Math.max(0, Math.round(tCur / 0.5)));
 
   // 1. V(S)
   const vsSeries = [];
@@ -1072,12 +1110,12 @@ function drawCharts() {
   });
 }
 
-// Карточки статусов поездов
 function updateTrainCards() {
   const container = document.getElementById('train_strip');
   const trains = getTrainsAt(tCur);
   container.innerHTML = '';
   trains.forEach(tr => {
+    if (!tr.started) return;
     const div = document.createElement('div');
     div.className = 'train-pill';
     div.style.borderLeftColor = tr.chartColor;
@@ -1112,7 +1150,6 @@ function recalculate() {
   renderAll();
 }
 
-// События
 document.getElementById('btn_recalc').addEventListener('click', recalculate);
 document.getElementById('btn_reset').addEventListener('click', recalculate);
 
@@ -1136,7 +1173,7 @@ document.getElementById('inp_time_manual').addEventListener('change', e => {
   renderAll();
 });
 
-['g_smax', 'g_mindist', 'g_loops', 'g_hloop', 'g_limits'].forEach(id => {
+['g_smax', 'g_mindist', 'g_loops', 'g_hloop', 'g_vsiding', 'g_limits'].forEach(id => {
   document.getElementById(id).addEventListener('change', recalculate);
 });
 
@@ -1158,9 +1195,8 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 
-// Старт
 initDefaultTrains();
-renderTrainsUI();
+renderTrainsEditor();
 recalculate();
 requestAnimationFrame(loop);
 </script>
