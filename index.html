@@ -730,4 +730,338 @@ function runSimulation() {
 
     if (stepCount % Math.round(FRAME_STEP_SEC / DT) === 0) capture();
     t += DT; stepCount++;
-    if (activeCount === 
+    if (activeCount === 0 && t > maxStart + 10) break;
+  }
+  capture();
+  return { trains, frames, maxTime: t, loops, hLoop, sMax, minDist, limits };
+}
+
+function getTrainsAt(time) {
+  if (!SIM || !SIM.frames.length) return [];
+  const rawIdx = time / FRAME_STEP_SEC;
+  const i0 = Math.min(SIM.frames.length - 1, Math.max(0, Math.floor(rawIdx)));
+  const i1 = Math.min(SIM.frames.length - 1, i0 + 1);
+  const frac = Math.max(0, Math.min(1, rawIdx - i0));
+  const f0 = SIM.frames[i0], f1 = SIM.frames[i1];
+  return f0.map((a, idx) => {
+    const b = f1[idx] || a;
+    return { ...a,
+      s: a.s + (b.s - a.s)*frac,
+      tail: a.tail + (b.tail - a.tail)*frac,
+      v: a.v + (b.v - a.v)*frac,
+      vKmh: a.vKmh + (b.vKmh - a.vKmh)*frac
+    };
+  });
+}
+
+function setupCanvas(canvas, cssW, cssH) {
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const w = Math.max(1, Math.round(cssW * dpr)), h = Math.max(1, Math.round(cssH * dpr));
+  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return { ctx, w: cssW, h: cssH, dpr };
+}
+
+function buildTrackBg(w, h, dpr, sMax, loops, hLoop, limits) {
+  const c = document.createElement('canvas');
+  c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
+  const ctx = c.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(0,0,w,h);
+  const marginL = 45, marginR = 45, usableW = w - marginL - marginR;
+  const mapX = s => marginL + (s / sMax) * usableW;
+  const yCenter = h * 0.50, dyBranch = 54, hRamp = Math.min(650, hLoop * 0.30);
+  for (const [s1,s2,v] of limits) {
+    const x1 = mapX(s1), x2 = mapX(s2);
+    ctx.fillStyle = v < 80 ? 'rgba(239,68,68,0.08)' : 'rgba(59,130,246,0.05)';
+    ctx.fillRect(x1, 10, x2-x1, 24);
+    ctx.strokeStyle = 'rgba(0,0,0,0.06)'; ctx.strokeRect(x1,10,x2-x1,24);
+    ctx.fillStyle = '#475569'; ctx.font = '600 11px system-ui, sans-serif'; ctx.textAlign='center';
+    ctx.fillText(v + ' км/ч', (x1+x2)/2, 26);
+  }
+  ctx.strokeStyle = '#111827'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(mapX(0), yCenter); ctx.lineTo(mapX(sMax), yCenter); ctx.stroke();
+  loops.forEach((sc, li) => {
+    const xStart = Math.max(0, sc - hLoop), xEnd = Math.min(sMax, sc + hLoop);
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(mapX(xStart)+1, yCenter-dyBranch-20, mapX(xEnd)-mapX(xStart)-2, (dyBranch+20)*2);
+    for (const side of [-1, 1]) {
+      ctx.strokeStyle = '#111827'; ctx.lineWidth = 2.5; ctx.beginPath();
+      for (let k=0;k<=80;k++) {
+        const sPos = xStart + (xEnd-xStart)*(k/80);
+        const p = profile(sPos-sc, hLoop, hRamp);
+        const x = mapX(sPos), y = yCenter + side*p*dyBranch;
+        if (k===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+      }
+      ctx.stroke();
+    }
+    const redHalf = hLoop * 0.44;
+    const xR1 = mapX(Math.max(0, sc - redHalf)), xR2 = mapX(Math.min(sMax, sc + redHalf));
+    const redW = Math.max(24, xR2 - xR1), redH = 20;
+    ctx.fillStyle = '#ef4444';
+    ctx.fillRect(xR1, yCenter-dyBranch-redH/2, redW, redH);
+    ctx.fillRect(xR1, yCenter+dyBranch-redH/2, redW, redH);
+    ctx.fillStyle = '#64748b'; ctx.font='600 11px system-ui, sans-serif'; ctx.textAlign='center';
+    ctx.fillText(`Разъезд №${li+1} (${(sc/1000).toFixed(1)} км)`, (mapX(xStart)+mapX(xEnd))/2, yCenter+dyBranch+38);
+  });
+  ctx.fillStyle = '#94a3b8'; ctx.font='12px system-ui, sans-serif';
+  ctx.textAlign='left'; ctx.fillText('0 км', mapX(0)-8, h-10);
+  ctx.textAlign='right'; ctx.fillText((sMax/1000).toFixed(0)+' км', mapX(sMax)+8, h-10);
+  return c;
+}
+
+function drawTrack(forceBg=false) {
+  const canvas = $('track_canvas');
+  const w = canvas.clientWidth || 800, h = 390;
+  const { ctx, dpr } = setupCanvas(canvas, w, h);
+  if (!SIM) return;
+  const key = [w,h,dpr,SIM.sMax,SIM.hLoop,SIM.loops.join(','),SIM.limits.map(r=>r.join(',')).join(';')].join('|');
+  if (forceBg || !bgCache || bgCacheKey !== key) { bgCache = buildTrackBg(w, h, dpr, SIM.sMax, SIM.loops, SIM.hLoop, SIM.limits); bgCacheKey = key; }
+  ctx.drawImage(bgCache, 0, 0, w, h);
+
+  const { sMax, loops, hLoop } = SIM;
+  const marginL = 45, marginR = 45, usableW = w - marginL - marginR;
+  const mapX = s => marginL + (s / sMax) * usableW;
+  const yCenter = h * 0.50, dyBranch = 54, hRamp = Math.min(650, hLoop * 0.30);
+  const trains = getTrainsAt(tCur);
+  const trainThickness = 16;
+
+  for (const tr of trains) {
+    if (!tr.started) continue;
+    const steps = 28, pts = [];
+    const side = -tr.dir; // dir=+1 -> верх (-1), dir=-1 -> низ (+1)
+
+    for (let k=0;k<=steps;k++) {
+      const sPos = tr.tail + (tr.s - tr.tail)*(k/steps);
+      const clamped = Math.max(0, Math.min(sMax, sPos));
+      const x = mapX(clamped);
+      let y = yCenter;
+      // Плавный изгиб на любом разъезде по координате точки состава
+      for (const sc of loops) {
+        if (Math.abs(sPos - sc) < hLoop) {
+          const p = profile(sPos - sc, hLoop, hRamp);
+          if (p > 0) { y = yCenter + side * p * dyBranch; break; }
+        }
+      }
+      pts.push({x,y});
+    }
+
+    ctx.strokeStyle = '#111827';
+    ctx.lineWidth = trainThickness;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    pts.forEach((p,i)=> i===0 ? ctx.moveTo(p.x,p.y) : ctx.lineTo(p.x,p.y));
+    ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(255,255,255,0.28)';
+    ctx.lineWidth = 1;
+    for (let d=1;d<7;d++) {
+      const p = pts[Math.round((d/7)*steps)];
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y - trainThickness/2 + 1);
+      ctx.lineTo(p.x, p.y + trainThickness/2 - 1);
+      ctx.stroke();
+    }
+
+    const head = pts[pts.length-1];
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 10px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(tr.dir === 1 ? '▶' : '◀', head.x, head.y);
+
+    const mid = pts[Math.floor(pts.length/2)];
+    ctx.fillStyle = '#0f172a';
+    ctx.font = '700 10px system-ui, sans-serif';
+    ctx.textBaseline = 'bottom';
+    ctx.fillText(`№${tr.id} ${tr.vKmh.toFixed(0)}`, mid.x, mid.y < yCenter ? mid.y - 13 : mid.y + 17);
+  }
+}
+
+function drawChart(canvasId, series, opts) {
+  const canvas = $(canvasId);
+  const w = canvas.clientWidth || 300, h = canvas.clientHeight || 220;
+  const { ctx } = setupCanvas(canvas, w, h);
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(0,0,w,h);
+  const padL=44,padR=14,padT=10,padB=26,pw=w-padL-padR,ph=h-padT-padB;
+  const minX=opts.minX??0, maxX=opts.maxX??1, minY=opts.minY??0, maxY=opts.maxY??1;
+  const mapX=x=>padL+((x-minX)/(maxX-minX||1))*pw, mapY=y=>padT+ph-((y-minY)/(maxY-minY||1))*ph;
+  ctx.strokeStyle='#e2e8f0'; ctx.lineWidth=1; ctx.font='10px system-ui, sans-serif'; ctx.fillStyle='#64748b';
+  for (let i=0;i<=4;i++) {
+    const yy=padT+ph*i/4; ctx.beginPath(); ctx.moveTo(padL,yy); ctx.lineTo(padL+pw,yy); ctx.stroke();
+    const vY=maxY-(maxY-minY)*i/4; ctx.textAlign='right'; ctx.textBaseline='middle'; ctx.fillText(vY.toFixed(0), padL-5, yy);
+  }
+  for (let i=0;i<=4;i++) {
+    const xx=padL+pw*i/4; ctx.beginPath(); ctx.moveTo(xx,padT); ctx.lineTo(xx,padT+ph); ctx.stroke();
+    const vX=minX+(maxX-minX)*i/4; ctx.textAlign='center'; ctx.textBaseline='top'; ctx.fillText(vX.toFixed(1), xx, padT+ph+5);
+  }
+  if (opts.hLine !== undefined) {
+    const yy=mapY(opts.hLine); ctx.strokeStyle='#ef4444'; ctx.setLineDash([5,4]);
+    ctx.beginPath(); ctx.moveTo(padL,yy); ctx.lineTo(padL+pw,yy); ctx.stroke(); ctx.setLineDash([]);
+  }
+  for (const s of series) {
+    if (!s.points.length) continue;
+    ctx.strokeStyle=s.color; ctx.lineWidth=s.width||1.8; ctx.setLineDash(s.dash||[]);
+    ctx.beginPath();
+    s.points.forEach((pt,i)=>{ const px=mapX(pt[0]),py=mapY(pt[1]); i===0?ctx.moveTo(px,py):ctx.lineTo(px,py); });
+    ctx.stroke(); ctx.setLineDash([]);
+  }
+  if (opts.timeLine !== undefined) {
+    const tx=mapX(opts.timeLine); ctx.strokeStyle='#0f172a'; ctx.lineWidth=1.5; ctx.setLineDash([3,3]);
+    ctx.beginPath(); ctx.moveTo(tx,padT); ctx.lineTo(tx,padT+ph); ctx.stroke(); ctx.setLineDash([]);
+  }
+}
+
+function drawCharts() {
+  if (!SIM) return;
+  const maxTMin = SIM.maxTime / 60, curMin = tCur / 60;
+  const frameIdx = Math.min(SIM.frames.length - 1, Math.max(0, Math.floor(tCur / FRAME_STEP_SEC)));
+  const stride = Math.max(1, Math.ceil((frameIdx + 1) / 260));
+
+  const vsSeries = [];
+  SIM.trains.forEach((tr, i) => {
+    const pts = [];
+    for (let k=0;k<=frameIdx;k+=stride) { const f = SIM.frames[k][i]; if (!f.started) continue; pts.push([f.s/1000, f.vKmh]); }
+    vsSeries.push({ points: pts, color: tr.chartColor, width: 1.6 });
+  });
+  const limPts = [];
+  for (const [s1,s2,v] of SIM.limits) limPts.push([s1/1000,v],[s2/1000,v]);
+  vsSeries.push({ points: limPts, color: '#94a3b8', dash: [4,3], width: 1.4 });
+  drawChart('ch_vs', vsSeries, { minX:0, maxX: SIM.sMax/1000, minY:0, maxY:105 });
+
+  const vtSeries = [];
+  SIM.trains.forEach((tr, i) => {
+    const pts = [];
+    for (let k=0;k<=frameIdx;k+=stride) { const f = SIM.frames[k][i]; if (!f.started) continue; pts.push([f.t/60, f.vKmh]); }
+    vtSeries.push({ points: pts, color: tr.chartColor, width: 1.6 });
+  });
+  drawChart('ch_vt', vtSeries, { minX:0, maxX:maxTMin, minY:0, maxY:105, timeLine: curMin });
+
+  const stSeries = [];
+  SIM.trains.forEach((tr, i) => {
+    const ptsH=[], ptsT=[];
+    for (let k=0;k<=frameIdx;k+=stride) {
+      const f = SIM.frames[k][i]; if (!f.started) continue;
+      ptsH.push([f.t/60, f.s/1000]); ptsT.push([f.t/60, f.tail/1000]);
+    }
+    stSeries.push({ points: ptsH, color: tr.chartColor, width: 1.6 });
+    stSeries.push({ points: ptsT, color: tr.chartColor, dash: [4,3], width: 1.0 });
+  });
+  drawChart('ch_st', stSeries, { minX:0, maxX:maxTMin, minY:0, maxY:SIM.sMax/1000, timeLine: curMin });
+
+  const distSeries = [];
+  for (let i=0;i<SIM.trains.length;i++) for (let j=i+1;j<SIM.trains.length;j++) {
+    const pts = [];
+    for (let k=0;k<=frameIdx;k+=stride) {
+      const a = SIM.frames[k][i], b = SIM.frames[k][j];
+      if (!a.started || !b.started) continue;
+      pts.push([a.t/60, Math.abs(a.s-b.s)]);
+    }
+    distSeries.push({ points: pts, color: CHART_COLORS[(i+j)%CHART_COLORS.length], width: 1.3 });
+  }
+  drawChart('ch_dist', distSeries, { minX:0, maxX:maxTMin, minY:0, maxY:12000, hLine: SIM.minDist, timeLine: curMin });
+}
+
+function updateTrainCards() {
+  const cont = $('train_strip');
+  const trains = getTrainsAt(tCur);
+  const html = trains.filter(tr => tr.started).map(tr => `
+    <div class="train-pill" style="border-left-color:${tr.chartColor}">
+      <div><div class="name">№${tr.id} ${tr.name}</div><div class="state">${tr.stateText} ${tr.dir===1?'→':'←'}</div></div>
+      <div class="speed">${tr.vKmh.toFixed(0)}<br><small style="font-weight:400;color:#64748b;">км/ч</small></div>
+    </div>`).join('');
+  if (cont.dataset.sig !== html) { cont.innerHTML = html; cont.dataset.sig = html; }
+}
+
+function renderAll(force=false) {
+  const now = performance.now();
+  if (force || now - lastDomUpdate > 90 || Math.abs(tCur - lastShownTime) >= 0.5) {
+    lastShownTime = tCur;
+    lastDomUpdate = now;
+    $('lbl_time_min').textContent = (tCur / 60).toFixed(1);
+    $('lbl_time_sec').textContent = Math.round(tCur) + ' сек';
+    $('inp_time_slider').value = tCur;
+    $('inp_time_manual').value = Math.round(tCur);
+  }
+  drawTrack(force);
+  if (force || now - lastChartDraw > 100) { lastChartDraw = now; drawCharts(); }
+  if (force || now - lastDomUpdate < 5) updateTrainCards();
+}
+
+function recalculate() {
+  playing = false; $('btn_play2').textContent = '▶ Пуск';
+  readGlobalParams();
+  SIM = runSimulation();
+  tCur = 0; lastShownTime = -1;
+  $('inp_time_slider').max = Math.ceil(SIM.maxTime);
+  renderAll(true);
+}
+
+$('btn_recalc').addEventListener('click', recalculate);
+$('btn_reset').addEventListener('click', () => { initDefaultTrains(); renderTrainsEditor(); recalculate(); });
+function togglePlay() {
+  if (!SIM) return;
+  if (tCur >= SIM.maxTime - 1) tCur = 0;
+  playing = !playing;
+  $('btn_play2').textContent = playing ? '⏸ Пауза' : '▶ Пуск';
+  lastTick = performance.now();
+}
+$('btn_play2').addEventListener('click', togglePlay);
+$('inp_time_slider').addEventListener('input', e => { tCur = +e.target.value; lastShownTime = -1; renderAll(true); });
+$('inp_time_manual').addEventListener('change', e => { let v = +e.target.value || 0; if (SIM) v = Math.max(0, Math.min(SIM.maxTime, v)); tCur = v; lastShownTime=-1; renderAll(true); });
+
+$('sel_preset_type').addEventListener('change', updatePresetDescription);
+$('btn_add_train').addEventListener('click', () => {
+  const typeKey = $('sel_preset_type').value, dirMode = $('sel_preset_dir').value;
+  const nextId = appState.trains.reduce((m,t)=>Math.max(m,t.id),0)+1;
+  appState.trains.push(makeTrainFromPreset(typeKey, nextId, appState.trains, dirMode));
+  renderTrainsEditor(); scheduleRecalc();
+});
+$('btn_add_ten').addEventListener('click', () => {
+  readGlobalParams();
+  const keys = ['passenger','freight','suburban','express','freight','passenger','suburban','freight','express','shunting'];
+  appState.trains = [];
+  for (let i=0;i<10;i++) appState.trains.push(makeTrainFromPreset(keys[i%keys.length], i+1, appState.trains, i%2===0?'forward':'backward'));
+  renderTrainsEditor(); scheduleRecalc();
+});
+
+['g_smax','g_mindist','g_loops','g_hloop','g_vsiding','g_limits'].forEach(id => $(id).addEventListener('change', scheduleRecalc));
+
+let resizeTimer = null;
+function onResize() { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { bgCache = null; renderAll(true); }, 120); }
+window.addEventListener('resize', onResize);
+if (window.ResizeObserver) {
+  const ro = new ResizeObserver(onResize);
+  ro.observe($('track_canvas'));
+  ro.observe(document.querySelector('.charts-grid'));
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) lastTick = performance.now();
+  else { lastTick = performance.now(); renderAll(true); }
+});
+
+function loop(now) {
+  if (playing && SIM) {
+    if (!lastTick) lastTick = now;
+    let dtReal = (now - lastTick) / 1000;
+    if (!isFinite(dtReal) || dtReal < 0) dtReal = 0.016;
+    if (dtReal > 0.5) dtReal = 0.016;
+    dtReal = Math.min(dtReal, 0.25);
+    const mult = +$('inp_speed_anim').value;
+    tCur += dtReal * mult;
+    if (tCur >= SIM.maxTime) { tCur = SIM.maxTime; playing = false; $('btn_play2').textContent = '▶ Пуск'; }
+    renderAll(false);
+  }
+  lastTick = now;
+  requestAnimationFrame(loop);
+}
+
+initDefaultTrains();
+updatePresetDescription();
+renderTrainsEditor();
+recalculate();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
