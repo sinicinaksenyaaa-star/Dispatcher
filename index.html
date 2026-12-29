@@ -934,4 +934,184 @@ function drawChart(canvasId, series, opts) {
     ctx.setLineDash(s.dash || []);
     ctx.beginPath();
     s.points.forEach((pt, idx) => {
-      const px = mapX(pt[0]), py
+      const px = mapX(pt[0]), py = mapY(pt[1]);
+      if (idx === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    });
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  // Вертикальная линия текущего времени
+  if (opts.timeLine !== undefined) {
+    const tx = mapX(opts.timeLine);
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([3, 3]);
+    ctx.beginPath(); ctx.moveTo(tx, padT); ctx.lineTo(tx, padT + ph); ctx.stroke();
+    ctx.setLineDash([]);
+  }
+}
+
+function drawCharts() {
+  if (!SIM) return;
+  const maxTMin = SIM.maxTime / 60;
+  const curMin = tCur / 60;
+  const frameIdx = Math.min(SIM.frames.length - 1, Math.max(0, Math.round(tCur)));
+
+  // 1. V(S)
+  const vsSeries = [];
+  SIM.trains.forEach((tr, i) => {
+    const pts = [];
+    for (let k = 0; k <= frameIdx; k++) {
+      const f = SIM.frames[k][i];
+      pts.push([f.s / 1000, f.vKmh]);
+    }
+    vsSeries.push({ points: pts, color: `hsl(${(i * 65) % 360}, 70%, 42%)`, width: 2 });
+  });
+  // Линия ограничений
+  const limPts = [];
+  for (const [s1, s2, v] of SPEED_LIMITS) {
+    limPts.push([s1 / 1000, v], [s2 / 1000, v]);
+  }
+  vsSeries.push({ points: limPts, color: '#94a3b8', dash: [4, 3], width: 1.5 });
+  drawChart('ch_vs', vsSeries, { minX: 0, maxX: S_STOP / 1000, minY: 0, maxY: 90 });
+
+  // 2. V(t)
+  const vtSeries = [];
+  SIM.trains.forEach((tr, i) => {
+    const pts = [];
+    for (let k = 0; k <= frameIdx; k++) {
+      const f = SIM.frames[k][i];
+      pts.push([f.t / 60, f.vKmh]);
+    }
+    vtSeries.push({ points: pts, color: `hsl(${(i * 65) % 360}, 70%, 42%)`, width: 2 });
+  });
+  drawChart('ch_vt', vtSeries, { minX: 0, maxX: maxTMin, minY: 0, maxY: 90, timeLine: curMin });
+
+  // 3. S(t)
+  const stSeries = [];
+  SIM.trains.forEach((tr, i) => {
+    const col = `hsl(${(i * 65) % 360}, 70%, 42%)`;
+    const ptsH = [], ptsT = [];
+    for (let k = 0; k <= frameIdx; k++) {
+      const f = SIM.frames[k][i];
+      ptsH.push([f.t / 60, f.s / 1000]);
+      ptsT.push([f.t / 60, f.tail / 1000]);
+    }
+    stSeries.push({ points: ptsH, color: col, width: 2 });
+    stSeries.push({ points: ptsT, color: col, dash: [4, 3], width: 1.2 });
+  });
+  drawChart('ch_st', stSeries, { minX: 0, maxX: maxTMin, minY: 0, maxY: S_STOP / 1000, timeLine: curMin });
+
+  // 4. Дистанция между поездами
+  const distSeries = [];
+  for (let i = 0; i < SIM.trains.length - 1; i++) {
+    const pts = [];
+    for (let k = 0; k <= frameIdx; k++) {
+      const fA = SIM.frames[k][i];
+      const fB = SIM.frames[k][i + 1];
+      const dist = Math.abs(fA.s - fB.s);
+      pts.push([fA.t / 60, dist]);
+    }
+    distSeries.push({ points: pts, color: `hsl(${(i * 65) % 360}, 70%, 42%)`, width: 1.8 });
+  }
+  drawChart('ch_dist', distSeries, { minX: 0, maxX: maxTMin, minY: 0, maxY: 12000, hLine: MIN_DIST, timeLine: curMin });
+}
+
+// ============================================================
+// Статус-карточки поездов
+// ============================================================
+function updateTrainCards() {
+  const container = document.getElementById('train_strip');
+  const trains = getTrainsAt(tCur);
+  container.innerHTML = '';
+  trains.forEach(tr => {
+    const div = document.createElement('div');
+    div.className = 'train-pill';
+    div.innerHTML = `
+      <div>
+        <div class="name">Поезд №${tr.id} ${tr.dir === 1 ? '→' : '←'}</div>
+        <div class="state">${tr.stateText}</div>
+      </div>
+      <div class="speed">${tr.vKmh.toFixed(0)}<br><small style="font-weight:400;color:#64748b;">км/ч</small></div>
+    `;
+    container.appendChild(div);
+  });
+}
+
+function renderAll() {
+  document.getElementById('lbl_time_min').textContent = (tCur / 60).toFixed(1);
+  document.getElementById('lbl_time_sec').textContent = Math.round(tCur) + ' сек';
+  document.getElementById('inp_time_slider').value = tCur;
+  document.getElementById('inp_time_manual').value = Math.round(tCur);
+  drawTrack();
+  drawCharts();
+  updateTrainCards();
+}
+
+function recalculate() {
+  playing = false;
+  document.getElementById('btn_play').textContent = '▶ Пуск';
+  SIM = runSimulation();
+  tCur = 0;
+  document.getElementById('inp_time_slider').max = Math.ceil(SIM.maxTime);
+  renderAll();
+}
+
+// ============================================================
+// События UI
+// ============================================================
+document.getElementById('inp_n').addEventListener('input', e => {
+  document.getElementById('lbl_n').textContent = e.target.value;
+});
+document.getElementById('inp_n').addEventListener('change', recalculate);
+document.getElementById('inp_mode').addEventListener('change', recalculate);
+document.getElementById('inp_headway').addEventListener('change', recalculate);
+
+document.getElementById('btn_reset').addEventListener('click', recalculate);
+
+function togglePlay() {
+  if (tCur >= SIM.maxTime - 1) tCur = 0;
+  playing = !playing;
+  const txt = playing ? '⏸ Пауза' : '▶ Пуск';
+  document.getElementById('btn_play').textContent = txt;
+}
+document.getElementById('btn_play').addEventListener('click', togglePlay);
+document.getElementById('btn_play2').addEventListener('click', togglePlay);
+
+document.getElementById('inp_time_slider').addEventListener('input', e => {
+  tCur = +e.target.value;
+  renderAll();
+});
+
+document.getElementById('inp_time_manual').addEventListener('change', e => {
+  let v = +e.target.value || 0;
+  if (SIM) v = Math.max(0, Math.min(SIM.maxTime, v));
+  tCur = v;
+  renderAll();
+});
+
+window.addEventListener('resize', renderAll);
+
+function loop(now) {
+  if (playing && SIM) {
+    const dtReal = Math.min(0.08, (now - lastTick) / 1000 || 0.016);
+    const mult = +document.getElementById('inp_speed_anim').value;
+    tCur += dtReal * mult;
+    if (tCur >= SIM.maxTime) {
+      tCur = SIM.maxTime;
+      playing = false;
+      document.getElementById('btn_play').textContent = '▶ Пуск';
+    }
+    renderAll();
+  }
+  lastTick = now;
+  requestAnimationFrame(loop);
+}
+
+// Старт
+recalculate();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
